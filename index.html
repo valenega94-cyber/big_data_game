@@ -184,6 +184,7 @@ textarea.ta{width:100%;min-height:64px;border:1.5px solid var(--ink);border-radi
 .clue small{display:block;font-size:11px;color:#7a6a4a;font-weight:400}
 .clue em{display:block;font-style:normal;font-size:12.5px;color:#8a3b2a;margin-top:3px;border-top:1px dashed #c9a06a;padding-top:3px}
 .next{background:var(--ink);color:var(--paper);border:0;border-radius:10px;min-height:50px;font-weight:700;font-size:16px}
+.ghost2.quit{color:var(--mute);font-size:13px;min-height:44px}
 .ghost2{background:transparent;color:var(--ink);border:1.5px solid var(--line);border-radius:10px;min-height:46px;font-size:14px;margin-top:6px}
 .lhs{color:var(--mute);margin-right:6px;white-space:pre}
 .lrow{display:flex;flex-direction:column;gap:4px}.lrow .lhs{font:13px/1.4 var(--mono)}
@@ -1478,6 +1479,21 @@ function dialog(who, lines, buttons, extra) {
   (document.querySelector('.map') || document.body).appendChild(el); render();
   return el;
 }
+/* 풀다가 나가기: 푼 셀·쓴 시간·본 힌트는 사건 상태(st.wip)에 남고, 다시 찾아가면 그 자리에서 잇는다.
+   나갈 때는 내가 한마디 하고 상대가 받는다. 시험이나 문법 이름은 입에 올리지 않는다 */
+const LEAVE_ME = ['조금 더 고민해 보고 다시 찾아오겠습니다.', '숫자가 아직 입을 열지 않습니다. 더 들여다보고 다시 오겠습니다.', '지금은 손이 나가지 않습니다. 정리해서 다시 오겠습니다.'];
+const LEAVE = {
+  grandma: ['그러게. 급할 것 없네. 나는 삼십 년째 이 자리야.', '서두르다 틀리는 것보다 낫지. 평상은 어디 안 가네.'],
+  kid: ['어른들은 다 그렇게 말하고 안 오던데요. 아저씨는 올 거죠?', '괜찮아요. 저 여기 계속 있어요. 갈 데도 없고요.'],
+  owner: ['그러세요. 장부는 카운터 밑에 그대로 두겠습니다.', '급할 건 없습니다. 어차피 손님도 없으니까요.'],
+  staff: ['네. 저는 마감까지 있어요. 그 뒤는 저도 몰라요.', '천천히 하세요. 여기서 서두르는 사람은 빚쟁이뿐이에요.'],
+  union: ['생각할 시간은 주겠소. 다만 저울은 오늘도 돌아가고 있소.', '오래 끌지는 마시오. 이 바닥은 기다려 주는 법이 없으니.'],
+  keeper: ['그러시죠. 기록은 어디 안 갑니다. 생선이 상할 뿐이지.', '창고는 밤에도 열려 있습니다. 냉동기가 버텨 주는 동안은요.'],
+  tenant: ['네, 기다릴게요. 기다리는 건 이제 익숙해요.', '서류는 제가 가지고 있을게요. 더 잃어버릴 것도 없으니까요.']};
+const BACK = {grandma: '왔구먼. 올 줄 알았네.', kid: '진짜 왔네요.', owner: '오셨군요. 장부는 그대로입니다.', staff: '다시 오셨네요.', union: '생각은 끝났소?', keeper: '오셨습니까. 기록은 그대로 뒀습니다.', tenant: '오셨네요. 기다리고 있었어요.'};
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function leaveTalk(who) { dialog('me', [pick(LEAVE_ME)], [{label: '…', pri: true, act: () => dialog(who, [pick(LEAVE[who] || ['기다리겠습니다.'])], [{label: '…', pri: true}])}]); }
+const quitBtn = saved => `<button class="ghost2 quit" data-act="quit">${saved ? '나가기 (푼 곳까지 저장)' : '나가기'}</button>`;
 function talk(id) {
   const n = NPCS[id], has = whoHas(id);
   if (id === 'chief' && !has) { chiefTalk(); return; }
@@ -1488,7 +1504,8 @@ function talk(id) {
     dialog(id, c.intro, [{label: '나중에'}, {label: c.kind && c.kind !== '기초' ? `의뢰 받기 (${c.kind})` : '의뢰 받기', pri: true, act: () => startCase(has.id)}]);
     return;
   }
-  if (has.kind === 'clue') { const cl = DATA.clues[has.cid]; dialog(id, [cl.ask], [{label: '나중에'}, {label: cl.cells.length > 1 ? `휴대폰 꺼내기 (셀 ${cl.cells.length}개)` : '휴대폰 꺼내기', pri: true, act: () => lab(has.id, has.cid)}], {html: evidenceHTML(has.id)}); return; }
+  if (has.kind === 'clue') { const cl = DATA.clues[has.cid], w = cst(has.id).wip, back = w && w.cid === has.cid;
+    dialog(id, back ? [BACK[id] || '다시 오셨군요.', cl.ask] : [cl.ask], [{label: '나중에'}, {label: back ? `이어서 풀기 (셀 ${Math.min(w.ci + 1, cl.cells.length)}/${cl.cells.length})` : cl.cells.length > 1 ? `휴대폰 꺼내기 (셀 ${cl.cells.length}개)` : '휴대폰 꺼내기', pri: true, act: () => lab(has.id, has.cid)}], {html: evidenceHTML(has.id)}); return; }
   if (has.kind === 'verdict') verdict(has.id);
 }
 function evidenceHTML(id, open) { const st = cst(id), v = CMAP[id].variants[st.var]; return framesHTML(v.tbls, v.tn, '증거 표', open); }
@@ -1667,7 +1684,7 @@ const cellLimit = x => x.limit || (n => n <= 9 ? 90 : n <= 16 ? 120 : n <= 24 ? 
 const lhsHTML = lhs => lhs ? `<span class="lhs">${esc(lhs)} =</span>` : '';
 const framesHTML = (fr, tn, label, open) => Object.entries(fr).map(([k, t]) => `<details class="ev" ${open ? 'open' : ''}><summary>${esc(label)} ${esc(k)} (${tn && tn[k] ? tn[k] : t.length - 1}행${tn && tn[k] > t.length - 1 ? `, 앞 ${t.length - 1}행만 표시` : ''})</summary><div class="tw"><table><tr>${t[0].map(x => `<th>${esc(x)}</th>`).join('')}</tr>${t.slice(1).map(r => `<tr>${r.map(x => `<td>${esc(x === null ? 'NaN' : x)}</td>`).join('')}</tr>`).join('')}</table></div></details>`).join('');
 const preHTML = (code, label) => code ? `<details class="ev pre0"><summary>${esc(label || '준비된 코드 (In [0])')}</summary><pre class="code">${esc(code)}</pre></details>` : '';
-function study(skill, kind, then, noCut) {
+function study(skill, kind, then, noCut, quit) {
   pause();
   const L = SK()[skill], T = DATA.lessons.tbls[L.tbl || 'office'], rec = kind === 'review' ? learnRec(skill) : null, reteach = rec && rec.box === 0 && rec.miss > 0;
   /* 처음 배우는 문법: 소장이 직접 쳐 보이는 시연(몇 초) → 틀을 보며 직접 쳐 보기 → 실전. 긴 설명은 접어 두고, 틀리면 그 실수만 짚는다 */
@@ -1684,7 +1701,9 @@ function study(skill, kind, then, noCut) {
   const body = el.querySelector('.labin'), codeOf = () => typed ? (el.querySelector('.ta') || {}).value || '' : seq.join(' ');
   const head = () => `<div class="labh"><b>해무 노트</b><span class="unit">${kind === 'lesson' ? '소장의 메모' : '소장의 복습'} · ${esc(L.title)}</span></div><ol class="stg" aria-label="단계">${steps.map((x, i) => `<li class="${i === si ? 'on' : i < si ? 'ok' : ''}">${x.t === 'demo' ? '시연' : x.name}</li>`).join('')}${kind === 'lesson' ? '<li>실전</li>' : ''}</ol>`;
   const bub = (say, small) => `<div class="bub"><canvas aria-hidden="true"></canvas><p class="ask">${esc(say)}<small>${esc(small)}</small></p></div>`;
-  function enter() { stopAnim(); const s = steps[si], old = el.querySelector('.ta'); if (old) old.value = ''; seq = []; tries = 0; hintLv = 0; done = false; note = ''; render(); body.scrollTop = 0; if (s.t === 'demo') playDemo(); }
+  const hintMsg = s => hintLv === 1 ? `<div class="msg near"><h3>힌트</h3>${esc(s.q.hint)}${s.scored ? '<br><small>힌트를 쓰면 보상이 절반이고 숙련 단계는 그대로입니다.</small>' : ''}</div>` : `<div class="msg near"><h3>풀이</h3><pre>${esc(s.q.answers[0])}</pre><small>직접 입력해 실행해 보세요.${s.scored ? ' 풀이를 보면 이 문법은 곧 다시 복습합니다.' : ''}</small></div>`;
+  /* 복습 문제에서 힌트를 보고 나갔다 오면 본 만큼은 그대로 남는다(rec.peek) */
+  function enter() { stopAnim(); const s = steps[si], old = el.querySelector('.ta'); if (old) old.value = ''; seq = []; tries = 0; hintLv = s.scored && rec && rec.peek || 0; done = false; note = hintLv ? hintMsg(s) : ''; render(); body.scrollTop = 0; if (s.t === 'demo') playDemo(); }
   /* 시연: 소장이 본보기 코드를 한 글자씩 쳐 보이고 결과가 뜬다. 누르면 바로 끝난다. 움직임 줄임 환경에서는 처음부터 다 보인다 */
   function playDemo() {
     const box = body.querySelector('.dcode'), out = body.querySelector('.dout'), full = L.example.answers[0], show = () => { stopAnim(); box.innerHTML = brk(full); out.hidden = false; };
@@ -1705,7 +1724,7 @@ function study(skill, kind, then, noCut) {
         <div class="cell"><span class="io">In [1]:</span><div><div class="code">${lhsHTML(ex.lhs)}<span class="dcode" aria-label="소장이 친 코드">${brk(ex.answers[0])}</span></div></div></div>
         <div class="cell dout"><span class="io o">Out[1]:</span><div class="out">${esc(ex.out)}</div></div>
         ${formHTML()}${framesHTML(T, null, '연습용 표', false)}${memoFold()}
-        <button class="next" data-act="go">${kind === 'lesson' ? '내가 쳐 볼게요' : '복습 문제 풀기'}</button>`;
+        <button class="next" data-act="go">${kind === 'lesson' ? '내가 쳐 볼게요' : '복습 문제 풀기'}</button>${quitBtn()}`;
     } else {
       body.innerHTML = `${head()}${bub(q.ask, s.model ? '따라 치기 · 아래 본보기를 보고 그대로 쳐 보세요. 감점 없음' : s.scored ? '복습 · 틀 없이 떠올려 쓰세요. 힌트 없이 맞히면 조사비 +1,000원' : '직접 쳐 보기 · 틀을 보고 열 이름과 값만 바꿔 넣으세요. 감점 없음')}
         ${s.model ? `<p class="exq"><b>본보기</b><code>${esc(q.answers[0])}</code></p>` : ''}${s.form ? formHTML() : ''}${framesHTML(T, null, '연습용 표', !s.model && Object.keys(T).length === 1 && T[Object.keys(T)[0]].length < 14)}${preHTML(q.pre, '앞에서 해 둔 코드')}
@@ -1713,7 +1732,7 @@ function study(skill, kind, then, noCut) {
         ${typed ? `<div class="lrow">${lhsHTML(q.lhs)}<textarea class="ta" aria-label="코드 직접 입력" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="괄호와 따옴표까지 직접 치고 Enter">${esc(codeOf())}</textarea></div>` : `<div class="code padin" aria-live="polite">${lhsHTML(q.lhs)}${padLine(seq, q.pad)}</div>`}</div></div>
         ${typed ? '' : codePad(q.pad, T, seq)}
         <div class="ctl">${editBtns(typed)}${s.model ? '' : `<button data-act="hint" ${hintLv > 1 ? 'disabled' : ''}>${['힌트', '풀이 보기', '풀이 봄'][hintLv]}</button>`}<button class="run" data-act="run" ${done ? 'disabled' : ''}>실행</button></div>
-        ${note}${s.form ? memoFold() : ''}`;
+        ${note}${done ? '' : quitBtn()}${s.form ? memoFold() : ''}`;
     }
     portrait(body.querySelector('.bub canvas'), NPCS.chief.col);
     if (msg) { const m = body.querySelector('.msg'); if (m) m.scrollIntoView({block: 'nearest'}); }
@@ -1723,6 +1742,7 @@ function study(skill, kind, then, noCut) {
   el.addEventListener('click', e => {
     const tk = e.target.closest('.padin .t'); if (tk && !done) { seq.cur = +tk.dataset.k + 1 >= seq.length ? null : +tk.dataset.k + 1; sfx('tap'); render(); return; }
     const b = e.target.closest('button'); if (!b) return; const a = b.dataset.act, s = steps[si];
+    if (a === 'quit') { stopAnim(); if (rec && s.scored && hintLv) { rec.peek = hintLv; save(); } el.remove(); sfx('tap'); (quit || resume)(); return; }
     if (a === 'go') { if (anim) { body._demoDone(); return; } sfx('tap'); if (si < steps.length - 1) { si++; enter(); } else { el.remove(); finishAll(); } return; }
     if (done) return;
     if (b.dataset.p !== undefined) { padTap(seq, b.dataset.p); sfx('tap'); render(); return; }
@@ -1731,7 +1751,7 @@ function study(skill, kind, then, noCut) {
     if (a === 'undo') { if (typed) { const ta = el.querySelector('.ta'); ta.value = ta.value.slice(0, -1); } else padDel(seq); render(); }
     else if (a === 'clear') { if (typed) el.querySelector('.ta').value = ''; else seq = []; render(); }
     else if (a === 'mode') { const cur = codeOf(); typed = !typed; S.typed = typed; save(); if (typed) { render(); el.querySelector('.ta').value = cur; } else { seq = []; render(); } }
-    else if (a === 'hint') { hintLv = Math.min(2, hintLv + 1); render(hintLv === 1 ? `<div class="msg near"><h3>힌트</h3>${esc(s.q.hint)}${s.scored ? '<br><small>힌트를 쓰면 보상이 절반이고 숙련 단계는 그대로입니다.</small>' : ''}</div>` : `<div class="msg near"><h3>풀이</h3><pre>${esc(s.q.answers[0])}</pre><small>직접 입력해 실행해 보세요.${s.scored ? ' 풀이를 보면 이 문법은 곧 다시 복습합니다.' : ''}</small></div>`); }
+    else if (a === 'hint') { hintLv = Math.min(2, hintLv + 1); render(hintMsg(s)); }
     else if (a === 'run') run();
   });
   function run() {
@@ -1741,7 +1761,7 @@ function study(skill, kind, then, noCut) {
       render(r.near ? `<div class="msg near"><h3>거의 맞았습니다 <small>시도 ${tries}회</small></h3>토큰 ${r.dist}개가 다릅니다${bad.length ? `: <code>${esc(bad.join(' '))}</code>` : ''}. ${s.model ? '본보기와 한 글자씩 견주어 보세요.' : '괄호·따옴표·컬럼명·비교 연산자를 확인하세요.'}${tipHTML(pitTip(code, cols))}</div>`
         : `<div class="msg near"><h3>다릅니다 <small>시도 ${tries}회</small></h3>${s.model ? '본보기와 한 글자씩 견주어 보세요.' : '결과가 질문과 맞지 않습니다. 몇 번이든 다시 해 볼 수 있습니다.'}${tipHTML(pitTip(code, cols))}</div>`); return; }
     done = true; let tail = '';
-    if (s.scored) { const clean = !hintLv, pay = clean ? 1000 : hintLv === 1 ? 500 : 0; S.tick = (S.tick || 0) + 1; rec.qi = (rec.qi || 0) + 1;
+    if (s.scored) { const clean = !hintLv, pay = clean ? 1000 : hintLv === 1 ? 500 : 0; S.tick = (S.tick || 0) + 1; rec.qi = (rec.qi || 0) + 1; delete rec.peek;
       if (clean) { rec.box = Math.min(4, rec.box + 1); rec.ok++; } else if (hintLv > 1) { rec.box = 0; rec.miss++; }
       rec.due = S.tick + GAP[rec.box]; S.money += pay; save();
       tail = clean ? `조사비 +${won(pay)} · 숙련 ${rec.box}/4단계. 다음 복습은 ${GAP[rec.box]}문제 뒤입니다.` : hintLv === 1 ? `조사비 +${won(pay)}(힌트 사용). 숙련 단계는 그대로이고 ${GAP[rec.box]}문제 뒤에 다시 묻습니다.` : '풀이를 보고 풀었습니다. 이 문법은 곧 다시 복습합니다.'; }
@@ -1755,7 +1775,10 @@ function study(skill, kind, then, noCut) {
   (noCut ? f => f() : phoneCut)(() => { document.body.appendChild(el); enter(); grip(el.querySelector('.grip')); });
 }
 /* 복습: 때가 된 문법을 차례로 한 문제씩 */
-function review() { const q = dueSkills(), solo = chiefGone() || (SC && SC.id === 'room'); let i = 0; const next = () => { if (i < q.length) study(q[i++], 'review', next, i > 1); else { resume();
+function review() { const q = dueSkills(), solo = chiefGone() || (SC && SC.id === 'room'); let i = 0; const out = () => { resume();
+    if (solo) dialog('me', [chiefGone() ? '수첩을 덮는다. 다시 펴라고 할 사람은 없다. 그래서 내가 편다.' : '수첩을 덮는다. 손이 나가지 않는 밤도 있다. 내일 다시 편다.'], [{label: '…', pri: true}]);
+    else dialog('me', ['조금 더 고민해 보고 다시 오겠습니다.'], [{label: '…', pri: true, act: () => dialog('chief', [pick(['그러게. 모르는 걸 아는 척 넘기는 것보다 낫지. 숫자는 도망가지 않네.', '덮어 두게. 다만 덮어 둔 건 반드시 다시 펴야 하네.'])], [{label: '알겠습니다', pri: true}])}]); };
+  const next = () => { if (i < q.length) study(q[i++], 'review', next, i > 1, out); else { resume();
   if (solo) dialog('me', [!q.length ? '지금은 복습할 것이 없다.' : chiefGone() ? '손이 기억할 때까지. 그 말을 하던 사람은 이제 없다. 말만 남았다.' : '혼자 하는 복습은 조용하다. 틀려도 혀를 차는 사람이 없다.'], [{label: '…', pri: true}]);
   else dialog('chief', [q.length ? '됐네. 배운 건 잊을 만할 때 다시 꺼내야 손에 남는 법이지. 때가 되면 또 묻겠네.' : '지금은 물어볼 게 없네.'], [{label: '알겠습니다', pri: true}]); } }; next(); }
 /* 수첩: 배운 문법을 틀·본보기·자주 틀리는 곳과 함께 다시 본다 */
@@ -1781,7 +1804,7 @@ function lab(caseId, cid, noCut) {
   pause();
   const cl = DATA.clues[cid], st = cst(caseId), c = CMAP[caseId], v = c.variants[st.var], res = v.results[cid], cells = cl.cells, N = cells.length;
   let ci = 0, seq = [], typed = typedMode(), tries = 0, hintLv = 0, done = false, note = '', used = 0, lastTick = performance.now(), away = false, cellDone = false;
-  const log = [], stepNo = st.step + 1, limit = cells.reduce((a, x) => a + cellLimit(x), 0), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  const log = [], stepNo = st.step + 1, w = st.wip && st.wip.cid === cid && st.wip.ci < N && (st.wip.log || []).length === st.wip.ci ? st.wip : null, limit = cells.reduce((a, x) => a + cellLimit(x), 0), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
   const PAY = {base: 2000 + 1000 * N, hint: 1000, sol: 1500, over: 1000, min: 500}, tired = S.energy <= 0; /* 체력이 바닥나면 조사비가 깎인다. 옥탑방에서 자거나 마트에서 먹는다 */
   const el = document.createElement('div'); el.className = 'lab'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '휴대폰 분석 화면');
   const hr = hourNow();
@@ -1791,9 +1814,20 @@ function lab(caseId, cid, noCut) {
     const left = limit - used; tm.textContent = left >= 0 ? '남은 시간 ' + mmss(Math.ceil(left)) : '시간 초과 +' + mmss(-left); tm.classList.toggle('over', left < 0); };
   let iv = 0;
   const codeOf = () => typed ? (el.querySelector('.ta') || {}).value || '' : seq.join(' ');
+  const hintMsg = () => { const x = cell(); return hintLv === 1 ? `<div class="msg near"><h3>힌트</h3>${esc(x.hint)}<br><small>힌트 사용: 조사비 −${won(PAY.hint)}. 그래도 막히면 한 번 더 눌러 풀이를 볼 수 있습니다(추가 −${won(PAY.sol)}).</small></div>`
+    : `<div class="msg near"><h3>풀이</h3><pre>${lhsHTML(x.lhs)}${esc(x.answers[0])}</pre><small>풀이를 직접 입력해 실행하면 다음 셀로 넘어갑니다. 풀이 보기: 조사비 −${won(PAY.hint + PAY.sol)}. 이 문법은 곧 다시 복습합니다.</small></div>`; };
+  /* 풀다 나갔던 단서면 그 자리에서 잇는다: 푼 셀, 쓴 시간, 본 힌트, 쓰던 코드가 그대로다 */
+  let wipText = '';
+  if (w) { ci = w.ci; log.push(...w.log); used = w.used || 0; hintLv = w.hint || 0; tries = w.tries || 0;
+    if (typed) wipText = w.text || (w.seq && w.seq.length ? tidy(w.seq) : ''); else { seq = (w.seq || []).slice(); if (w.cur != null && w.cur < seq.length) seq.cur = w.cur; } }
+  function leave() {
+    if (done) return; clock(); clearInterval(iv);
+    st.wip = {cid, ci: cellDone ? ci + 1 : ci, log: log.slice(), used: Math.round(used), hint: cellDone ? 0 : hintLv, tries: cellDone ? 0 : tries, seq: cellDone || typed ? [] : seq.slice(), cur: cellDone || typed || seq.cur == null ? null : seq.cur, text: !cellDone && typed ? codeOf() : ''};
+    save(); done = true; el.remove(); sfx('tap'); refreshCap(); resume(); leaveTalk(cl.who);
+  }
   const cell = () => cells[ci], cols = [...new Set(frameCols(v.tbls).concat(c.steps.flatMap(k => DATA.clues[k].cells.flatMap(x => [x.lhs || '', ...x.answers])).flatMap(a => [...a.matchAll(/\[\s*'([^']+)'/g)].map(m => m[1]))))];
   /* 처음 보는 문법이면 실전 화면을 잠시 접고 소장의 시연을 띄운다 */
-  function teachIfNew(then) { const sk = cell().skill; if (SK()[sk] && !(S.learn && S.learn[sk])) { away = true; el.style.display = 'none'; study(sk, 'lesson', () => { el.style.display = ''; away = false; lastTick = performance.now(); then(); }, true); } else then(); }
+  function teachIfNew(then) { const sk = cell().skill; if (SK()[sk] && !(S.learn && S.learn[sk])) { away = true; el.style.display = 'none'; study(sk, 'lesson', () => { el.style.display = ''; away = false; lastTick = performance.now(); then(); }, true, leave); } else then(); }
   function render(msg) {
     if (msg !== undefined) note = msg;
     const n = NPCS[cl.who], x = cell(), a0 = document.activeElement;
@@ -1812,7 +1846,7 @@ function lab(caseId, cid, noCut) {
       ${typed ? `<div class="lrow">${lhsHTML(x.lhs)}<textarea class="ta" aria-label="코드 직접 입력" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="괄호와 따옴표까지 직접 치고 Enter">${esc(codeOf())}</textarea></div>` : `<div class="code padin" aria-live="polite">${lhsHTML(x.lhs)}${padLine(seq, res.pads[ci])}</div>`}</div></div>
       ${typed ? '' : codePad(res.pads[ci], v.tbls, seq)}
       <div class="ctl">${editBtns(typed)}<button data-act="hint" ${hintLv > 1 ? 'disabled' : ''}>${['힌트', '풀이 보기', '풀이 봄'][hintLv]}</button><button class="run" data-act="run">실행</button></div>`}
-      ${note}`;
+      ${note}${done ? '' : quitBtn(true)}`;
     portrait(body.querySelector('.bub canvas'), n.col);
     if (msg) { const m = body.querySelector('.msg, .clue'); if (m) m.scrollIntoView({block: 'nearest'}); }
     const nx = body.querySelector('.next'), keep = fk && body.querySelector(fk), f = nx || (keep && !keep.disabled ? keep : null) || (TOUCH ? null : body.querySelector(typed ? '.ta' : '.tok'));
@@ -1823,15 +1857,14 @@ function lab(caseId, cid, noCut) {
     const tk = e.target.closest('.padin .t'); if (tk && !done && !cellDone) { seq.cur = +tk.dataset.k + 1 >= seq.length ? null : +tk.dataset.k + 1; sfx('tap'); render(); return; }
     const b = e.target.closest('button'); if (!b || done) return;
     const a = b.dataset.act;
+    if (a === 'quit') { leave(); return; }
     if (a === 'nextcell') { sfx('tap'); nextCell(); return; }
     if (cellDone) return;
     if (b.dataset.p !== undefined) { padTap(seq, b.dataset.p); sfx('tap'); render(); return; }
     if (a === 'left' || a === 'right') { padMove(seq, a === 'left' ? -1 : 1); sfx('tap'); render(); return; }
     if (a === 'undo') { if (typed) { const ta = el.querySelector('.ta'); ta.value = ta.value.slice(0, -1); } else padDel(seq); render(); }
     else if (a === 'clear') { if (typed) el.querySelector('.ta').value = ''; else seq = []; render(); }
-    else if (a === 'hint') { hintLv = Math.min(2, hintLv + 1); const x = cell();
-      render(hintLv === 1 ? `<div class="msg near"><h3>힌트</h3>${esc(x.hint)}<br><small>힌트 사용: 조사비 −${PAY.hint}원. 그래도 막히면 한 번 더 눌러 풀이를 볼 수 있습니다(추가 −${PAY.sol}원).</small></div>`
-        : `<div class="msg near"><h3>풀이</h3><pre>${lhsHTML(x.lhs)}${esc(x.answers[0])}</pre><small>풀이를 직접 입력해 실행하면 다음 셀로 넘어갑니다. 풀이 보기: 조사비 −${PAY.hint + PAY.sol}원. 이 문법은 곧 다시 복습합니다.</small></div>`); }
+    else if (a === 'hint') { hintLv = Math.min(2, hintLv + 1); render(hintMsg()); }
     else if (a === 'run') run();
   });
   function run() {
@@ -1855,7 +1888,7 @@ function lab(caseId, cid, noCut) {
     for (const g of log) { const rec = learnRec(g.skill); S.tick = (S.tick || 0) + 1; rec.err = (rec.err || 0) + g.tries - 1; const ok = !g.hint && !over;
       if (ok) { rec.box = Math.min(4, rec.box + 1); rec.ok++; } else { rec.miss++; if (g.hint >= 2) rec.box = 0; }
       rec.due = S.tick + (g.hint >= 2 ? 0 : GAP[rec.box]); }
-    st.clues[cid] = {ok: true, text: res.text, note: res.note || '', blur: false}; st.step++; save();
+    st.clues[cid] = {ok: true, text: res.text, note: res.note || '', blur: false}; st.step++; delete st.wip; save();
     tm.textContent = '풀이 시간 ' + mmss(used); tm.classList.toggle('over', over);
     sfx('ok', tier); setTimeout(() => sfx('clue'), 250);
     const nextCid = curClue(caseId), same = nextCid && DATA.clues[nextCid].who === cl.who;
@@ -1877,7 +1910,9 @@ function lab(caseId, cid, noCut) {
     if (S.energy <= 0) line += ' 몸이 무겁다. 옥탑방에서 눈을 붙여야 한다.';
     dialog('me', [line], [{label: '…', pri: true}]);
   }
-  (noCut ? f => f() : phoneCut)(() => { document.body.appendChild(el); teachIfNew(() => { render(); grip(el.querySelector('.grip')); }); lastTick = performance.now(); iv = setInterval(clock, 500); });
+  (noCut ? f => f() : phoneCut)(() => { document.body.appendChild(el);
+    if (w) note = hintLv ? hintMsg() : `<div class="msg near"><h3>이어서 풉니다</h3>셀 ${ci + 1}/${N}부터입니다. 지난번에 쓴 시간 ${mmss(used)}이 이어집니다.</div>`;
+    teachIfNew(() => { render(); if (wipText) { const ta = el.querySelector('.ta'); if (ta) ta.value = wipText; } if (w) { clock(); body.scrollTop = body.scrollHeight; } grip(el.querySelector('.grip')); }); lastTick = performance.now(); iv = setInterval(clock, 500); });
 }
 /* 휴대폰을 꺼내는 컷: 띠 모양 그림 한 장이 잠깐 지나간다. 누르거나 아무 키로 건너뛴다. 움직임을 줄인 환경에서는 생략한다 */
 let cutSkip = null, cutSeen = false;
@@ -2004,7 +2039,7 @@ function files() {
   el.querySelectorAll('[data-file]').forEach(b => b.addEventListener('click', () => { const c = CMAP[b.dataset.file], st = cst(c.id);
     const sks = [...new Set(c.steps.flatMap(k => DATA.clues[k].cells.map(x => x.skill)))].filter(k => SK()[k]).sort((a, b) => learnRec(a).box - learnRec(b).box);
     const fin = () => { st.filed = true; S.rep += 2; save(); refreshCap(); toast('기록 정리 완료: 명성 +2'); sfx('stamp'); files(); };
-    el.remove(); if (sks.length) study(sks[0], 'review', fin, true); else fin(); }));
+    el.remove(); if (sks.length) study(sks[0], 'review', fin, true, () => files()); else fin(); }));
   (el.querySelector('[data-file]') || el.querySelector('.next')).focus({preventScroll: true});
 }
 /* 잠: 하루가 지나고 체력이 돌아온다. 날짜는 D-1에서 멈춘다(시험 당일은 다음 단계의 일) */
@@ -2154,6 +2189,7 @@ document.addEventListener('keydown', e => {
     if (e.target.tagName === 'TEXTAREA') { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!e.repeat && run && !run.disabled) run.click(); } else if (e.key === 'Escape') { e.preventDefault(); if (run) run.focus(); } return; }
     if (mod && e.key === 'Enter') { e.preventDefault(); if (run && !run.disabled) run.click(); return; }
     if (k) { e.preventDefault(); if (!e.repeat) navDir(k[0], k[1]); return; }
+    if (e.key === 'Escape') { const qb = lab.querySelector('[data-act="quit"]'); if (qb) { e.preventDefault(); if (!e.repeat) qb.click(); } return; }
     if (e.key === 'Backspace') { const u = lab.querySelector('[data-act="undo"]'); if (u && !lab.querySelector('.next')) { e.preventDefault(); u.click(); } return; }
     if (okKey && !(a && lab.contains(a))) { e.preventDefault(); if (!e.repeat) navDir(0, 1); }
     return;
@@ -2188,7 +2224,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { kee
 addEventListener('pagehide', keepPos);
 function mono(key, lines, then) { S.seen = S.seen || {}; if (S.seen[key]) { if (then) then(); return; } S.seen[key] = 1; save(); dialog('me', lines, [{label: '…', pri: true, act: then}]); }
 function opening() { mono('open', ['해무시. 인구 십이만. 일 년에 이백 일은 안개가 낀다. 나머지 날에는 비가 온다.', '남 탐정사무소 옥탑방. 보증금 없이 월세 이십. 조건은 하나였다. 한 달 안에 숫자 읽는 법을 배울 것.', '달력에는 삼십 일 뒤에 동그라미가 있다. 자격시험. 떨어지면 방을 뺀다.', '소장은 이유를 말하지 않았다. 나도 묻지 않았다. 묻지 않는 것. 이 도시에서 처음 배운 것이다.', '아래층에 소장이 있다. 계단으로 내려가자.']); }
-window.proto = {ROOMS, room: () => SC, enterRoom, leaveRoom, useStairs, setScene, files, chiefTalk, advice, sleep, shop, hot, stageN, chiefGone, hourText, fading: () => fading, tap, pitTip, menu, pressA, pressB, navDir, padState, vh: () => VH, vw: () => VW, snap: () => SNAP, PF, ptext, ptextW, chunk, bSprite, BUILD, nocut: false, BGM, data: DATA, Grader, state: () => S, walkTo, talk, lab, study, review, notes, dueSkills, board, verdict, findCat, npcs: NPCS, wand: WAND, spots: SPOTS, player: () => P, home, act, actTarget, canWalk, noGo, bfs, joy: () => joy, phase, objAt, drawChar, painter, me: ME};
+window.proto = {leaveTalk, review, ROOMS, room: () => SC, enterRoom, leaveRoom, useStairs, setScene, files, chiefTalk, advice, sleep, shop, hot, stageN, chiefGone, hourText, fading: () => fading, tap, pitTip, menu, pressA, pressB, navDir, padState, vh: () => VH, vw: () => VW, snap: () => SNAP, PF, ptext, ptextW, chunk, bSprite, BUILD, nocut: false, BGM, data: DATA, Grader, state: () => S, walkTo, talk, lab, study, review, notes, dueSkills, board, verdict, findCat, npcs: NPCS, wand: WAND, spots: SPOTS, player: () => P, home, act, actTarget, canWalk, noGo, bfs, joy: () => joy, phase, objAt, drawChar, painter, me: ME};
 home();
 /* 소리는 처음 한 번 묻는다(누른 뒤에만 소리가 나야 하므로). 답은 메뉴에서 언제든 바꿀 수 있다 */
 if (S.music == null) dialog('sys', ['배경음악과 효과음을 켤까요? 메뉴에서 언제든 바꿀 수 있습니다.'], [{label: '소리 켜기', pri: true, act: () => { S.music = true; S.sound = true; save(); BGM.kick(); opening(); }}, {label: '조용히 하기', act: () => { S.music = false; save(); opening(); }}]);
