@@ -188,7 +188,8 @@ td:first-child,th:first-child{color:var(--mute);text-align:left}
 .code .t.bad{background:color-mix(in srgb,var(--pen) 25%,transparent);border-radius:3px}
 .code .t.good{background:color-mix(in srgb,var(--hl) 60%,transparent);border-radius:3px}
 .toks{display:flex;flex-wrap:wrap;gap:6px}
-.pad{display:flex;flex-direction:column;gap:8px}.padg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pl{font-size:11px;color:var(--mute);min-width:34px}.padg .tok{min-width:44px}
+/* 조각 판: 모든 조각을 한 흐름으로 촘촘히 깐다(묶음마다 줄을 바꾸면 판이 화면보다 길어진다). 묶음 이름은 조각 사이에 작은 글씨로 끼운다 */
+.pad{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.padg{display:contents}.pg1{display:inline-flex;align-items:center;gap:6px}.pl{font-size:11px;color:var(--mute)}.padg .tok{min-width:44px;padding:0 7px;font-size:13px}
 .code .gh{color:var(--mute);opacity:.55;margin-left:6px}.code .cur{display:inline}
 /* 짚어 쓰기 입력줄: 가로로 밀리지 않고 조각 단위로 줄을 바꾼다. 조각을 누르면 커서가 그 뒤로 간다 */
 .code.padin{white-space:normal;overflow:visible;display:flex;flex-wrap:wrap;align-items:center;row-gap:2px;min-height:46px}
@@ -198,7 +199,9 @@ td:first-child,th:first-child{color:var(--mute);text-align:left}
 .code.padin .t.at{background:color-mix(in srgb,var(--hl) 50%,transparent)}
 .code .caret{flex:none;display:inline-block;width:2px;height:20px;background:var(--pen);margin:0 1px}
 .ctl .arw{min-width:44px;padding:0;font:700 16px var(--mono)}
-.padmid{font-size:12px;color:var(--pen);font-weight:700}
+.padst{flex-basis:100%;margin:0;min-height:18px;font-size:12px;line-height:18px}.padst.padmid{color:var(--pen);font-weight:700}
+.tok:disabled{opacity:.36;box-shadow:none;border-style:dashed}
+button:disabled > label.hx{display:none}
 .tok{min-height:44px;border:1.5px solid var(--ink);border-radius:8px;background:var(--card);padding:0 10px;font:14px var(--mono);font-variant-ligatures:none;box-shadow:2px 2px 0 var(--line)}
 .tok:active{transform:translate(2px,2px);box-shadow:none}
 .ctl{display:flex;gap:6px;flex-wrap:wrap}
@@ -237,7 +240,6 @@ label.hx input{position:absolute;width:1px;height:1px;margin:0;visibility:hidden
 .code .dcode,.code.wrap{white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere}
 .labh .unit .kd{font-style:normal;font-size:10px;font-weight:700;border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-right:6px}
 .chain{display:inline-block;margin-left:6px;font-size:10px;font-weight:700;background:var(--pen);color:#fff;border-radius:9px;padding:0 6px;line-height:16px}
-.padend{margin:2px 0 0;font-size:12px}
 .map .fade{position:absolute;inset:0;z-index:4;background:#0a0b10;pointer-events:none;animation:fadeio .34s ease both}
 @keyframes fadeio{0%{opacity:0}40%,60%{opacity:1}100%{opacity:0}}
 .rep{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:6px;padding:10px 12px;font-size:14px;line-height:1.65;display:grid;gap:6px}
@@ -1715,7 +1717,6 @@ const typedMode = () => S.input ? S.input === 'type' : !TOUCH;
 /* 짚어 쓰기: 빌드 때 만든 셀별 후보(pad: [조각, 범주])와 범주 전이표(DATA.follow)로, 지금 자리에 올 수 있는 범주의 조각만 띄운다.
    후보에는 정답 조각과 같은 범주의 다른 조각(형제)이 섞여 있어 순서 맞히기가 되지 않는다. 숫자는 숫자판, 닫는 괄호는 지금 열린 것 하나만 */
 const PCAT = {col: '열', var: '변수', frame: '틀', fopen: '함수', mopen: '메서드', meth0: '계산', sel: '열 고르기', attr: '속성', cmp: '비교', ar: '연산', logic: '잇기', formula: '식', str: '값', kw: '옵션', kwopen: '옵션', dict: '묶음', num: '숫자', paren: '괄호', misc: '기호', comma: '쉼표', close: '닫기'};
-const PORDER = ['col', 'var', 'frame', 'fopen', 'sel', 'meth0', 'mopen', 'attr', 'cmp', 'ar', 'logic', 'formula', 'str', 'kw', 'kwopen', 'dict', 'num', 'paren', 'misc', 'comma', 'close'];
 function padCat(t, vmap) { if (vmap[t]) return vmap[t]; if (/^-?[\d.]+$/.test(t)) return 'num'; if (t === ')' || t === ']') return 'close'; if (t === '(' || t === '[') return 'paren'; if (t === ',') return 'comma'; if (t[0] === "'") return 'str'; return 'misc'; }
 function padState(seq, pad) {
   const vmap = {}; for (const [t, c] of pad || []) vmap[t] = c;
@@ -1730,25 +1731,24 @@ const frameCols = fr => [...new Set(Object.values(fr || {}).flatMap(t => t[0].sl
 function colVals(fr, col) { for (const t of Object.values(fr || {})) { const i = t[0].indexOf(col); if (i > 0) return t.slice(1).map(r => r[i]).filter(x => x !== null); } return []; }
 /* 커서: seq.cur가 없으면 맨 끝. 중간에 두면 그 자리에 끼워 넣고 그 앞 조각을 지운다 */
 const curOf = seq => seq.cur == null ? seq.length : Math.max(0, Math.min(seq.cur, seq.length));
+/* 조각 판은 자리를 고정한다: 이 셀의 조각을 언제나 같은 자리에 모두 보여 주고, 지금 올 수 없는 조각은 흐리게만 한다.
+   (전에는 올 수 있는 조각만 골라 보여 주어, 하나 넣을 때마다 줄이 생기고 사라져 손이 헤맨다는 사용 의견이 있었다)
+   늘어나는 것은 맨 아래 '값' 줄뿐이다: 글자 열을 비교할 때 그 열의 값이 뒤에 덧붙는다 */
+const PFIX = ['col', 'var', 'frame', 'fopen', 'sel', 'meth0', 'mopen', 'attr', 'cmp', 'ar', 'logic', 'formula', 'kw', 'kwopen', 'dict', 'misc'];
 function codePad(pad, fr, seq) {
   const c = curOf(seq), mid = c < seq.length, {kind, stack, col} = padState(seq.slice(0, c), pad), allow = new Set(DATA.follow[kind] || []), by = {};
   for (const [t, c] of pad || []) (by[c] = by[c] || []).push(t);
   if (kind === 'num') allow.add('num');
-  if (kind === 'cmp' && col) { const vals = colVals(fr, col); if (vals.length && vals.every(x => typeof x === 'number')) { allow.add('num'); allow.delete('str'); } else if (vals.length) { allow.add('str'); by.str = [...new Set(vals.map(x => `'${x}'`).concat(by.str || []))].slice(0, 10); } }
-  const g = [];
-  for (const c of PORDER) {
-    if (!allow.has(c)) continue;
-    let cs = by[c] || [];
-    if (c === 'num') cs = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '.'];
-    else if (c === 'close') cs = stack.length ? [stack[stack.length - 1]] : [];
-    else if (c === 'paren') cs = ['(', '['];
-    else if (c === 'comma') cs = stack.length ? [','] : [];
-    if (cs.length) g.push([c === 'num' && kind === 'num' ? '숫자 이어 쓰기' : PCAT[c], cs]);
-  }
+  let extra = [];
+  if (kind === 'cmp' && col) { const vals = colVals(fr, col); if (vals.length && vals.every(x => typeof x === 'number')) { allow.add('num'); allow.delete('str'); } else if (vals.length) { allow.add('str'); const have = new Set(by.str || []); extra = [...new Set(vals.map(x => `'${x}'`))].filter(x => !have.has(x)).slice(0, 10); } }
+  const top = stack[stack.length - 1], g = [];
+  for (const c of PFIX) if (by[c]) g.push([PCAT[c], by[c].map(x => [x, allow.has(c)])]);
+  g.push([PCAT.num, ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '.'].map(x => [x, allow.has('num')])]);
   /* 중간을 고칠 때는 괄호와 쉼표를 언제나 넣을 수 있게 한다(빠뜨린 괄호를 메우려고 처음부터 다시 쓰지 않도록) */
-  if (mid) { const have = new Set(g.flatMap(x => x[1])), fix = ['(', '[', ')', ']', ','].filter(x => !have.has(x)); if (fix.length) g.push(['고치기', fix]); }
+  g.push([PCAT.paren, [['(', mid || allow.has('paren')], ['[', mid || allow.has('paren')], [',', mid || (allow.has('comma') && stack.length > 0)], [')', mid || (allow.has('close') && top === ')')], [']', mid || (allow.has('close') && top === ']')]]]);
+  if ((by.str || []).length || extra.length) g.push([PCAT.str, (by.str || []).map(x => [x, allow.has('str')]).concat(extra.map(x => [x, true]))]);
   const endOk = !mid && allow.has('end') && !stack.length;
-  return `<div class="pad" aria-label="짚어 쓰기 후보">${mid ? '<p class="padmid">커서 자리에 끼워 넣습니다. 끝으로 돌아가려면 → 를 누르세요.</p>' : ''}${g.map(([lab, cs]) => `<div class="padg"><span class="pl">${lab}</span>${cs.map(x => `<button class="tok" data-p="${esc(x)}">${esc(x)}</button>`).join('')}</div>`).join('')}${endOk ? '<p class="pl padend">여기서 끝낼 수 있습니다. 실행해 보세요.</p>' : ''}</div>`;
+  return `<div class="pad" aria-label="짚어 쓰기 후보">${g.map(([lab, cs]) => { const bs = cs.map(([x, on]) => `<button class="tok" data-p="${esc(x)}"${on ? '' : ' disabled'}>${esc(x)}</button>`); return `<div class="padg"><span class="pg1"><span class="pl">${lab}</span>${bs[0]}</span>${bs.slice(1).join('')}</div>`; }).join('')}<p class="pl padst${mid ? ' padmid' : ''}">${mid ? '커서 자리에 끼워 넣습니다. → 로 끝으로 갑니다.' : endOk ? '여기서 끝낼 수 있습니다. 실행해 보세요.' : ''}</p></div>`;
 }
 function padTap(seq, t) { const c = curOf(seq), last = seq[c - 1];
   if (/^[\d.]$/.test(t) && /^-?\d[\d.]*$|^\.$/.test(last || '') && last.length < 8 && !(t === '.' && last.includes('.'))) { seq[c - 1] = last + t; return; }
@@ -1824,7 +1824,7 @@ function study(skill, kind, then, noCut, quit) {
     }
     portrait(body.querySelector('.bub canvas'), NPCS.chief.col);
     if (msg) { const m = body.querySelector('.msg'); if (m) m.scrollIntoView({block: 'nearest'}); }
-    const nx = body.querySelector('.next'), keep = fk && body.querySelector(fk), f = (s.t === 'code' ? nx : null) || (keep && !keep.disabled ? keep : null) || (TOUCH ? null : body.querySelector(s.t === 'demo' ? '.next' : typed ? '.ta' : '.tok'));
+    const nx = body.querySelector('.next'), keep = fk && body.querySelector(fk), f = (s.t === 'code' ? nx : null) || (keep && !keep.disabled ? keep : null) || (TOUCH ? null : body.querySelector(s.t === 'demo' ? '.next' : typed ? '.ta' : '.tok:not(:disabled)'));
     if (f) { f.focus({preventScroll: true}); if (f.classList.contains('ta')) f.selectionStart = f.selectionEnd = f.value.length; }
   }
   el.addEventListener('click', e => {
@@ -1937,7 +1937,7 @@ function lab(caseId, cid, noCut) {
       ${note}${done ? '' : quitBtn(true)}`;
     portrait(body.querySelector('.bub canvas'), n.col);
     if (msg) { const m = body.querySelector('.msg, .clue'); if (m) m.scrollIntoView({block: 'nearest'}); }
-    const nx = body.querySelector('.next'), keep = fk && body.querySelector(fk), f = nx || (keep && !keep.disabled ? keep : null) || (TOUCH ? null : body.querySelector(typed ? '.ta' : '.tok'));
+    const nx = body.querySelector('.next'), keep = fk && body.querySelector(fk), f = nx || (keep && !keep.disabled ? keep : null) || (TOUCH ? null : body.querySelector(typed ? '.ta' : '.tok:not(:disabled)'));
     if (f) { f.focus({preventScroll: true}); if (f.classList.contains('ta')) f.selectionStart = f.selectionEnd = f.value.length; }
   }
   function nextCell() { ci++; seq = []; tries = 0; hintLv = 0; note = ''; cellDone = false; const ta = el.querySelector('.ta'); if (ta) ta.value = ''; teachIfNew(() => { render(); body.scrollTop = body.scrollHeight; }); }
@@ -2312,7 +2312,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { kee
 addEventListener('pagehide', keepPos);
 function mono(key, lines, then) { S.seen = S.seen || {}; if (S.seen[key]) { if (then) then(); return; } S.seen[key] = 1; save(); dialog('me', lines, [{label: '…', pri: true, act: then}]); }
 function opening() { mono('open', ['해무시. 인구 십이만. 일 년에 이백 일은 안개가 낀다. 나머지 날에는 비가 온다.', '남 탐정사무소 옥탑방. 보증금 없이 월세 이십. 조건은 하나였다. 한 달 안에 숫자 읽는 법을 배울 것.', '달력에는 삼십 일 뒤에 동그라미가 있다. 자격시험. 떨어지면 방을 뺀다.', '소장은 이유를 말하지 않았다. 나도 묻지 않았다. 묻지 않는 것. 이 도시에서 처음 배운 것이다.', '아래층에 소장이 있다. 계단으로 내려가자.']); }
-window.proto = {haptic, hxSync, HX, applyTheme, leaveTalk, review, ROOMS, room: () => SC, enterRoom, leaveRoom, useStairs, setScene, files, chiefTalk, advice, sleep, shop, hot, stageN, chiefGone, hourText, fading: () => fading, tap, pitTip, menu, pressA, pressB, navDir, padState, vh: () => VH, vw: () => VW, snap: () => SNAP, PF, ptext, ptextW, chunk, bSprite, BUILD, nocut: false, BGM, data: DATA, Grader, state: () => S, walkTo, talk, lab, study, review, notes, dueSkills, board, verdict, findCat, npcs: NPCS, wand: WAND, spots: SPOTS, player: () => P, home, act, actTarget, canWalk, noGo, bfs, joy: () => joy, phase, objAt, drawChar, painter, me: ME};
+window.proto = {codePad, haptic, hxSync, HX, applyTheme, leaveTalk, review, ROOMS, room: () => SC, enterRoom, leaveRoom, useStairs, setScene, files, chiefTalk, advice, sleep, shop, hot, stageN, chiefGone, hourText, fading: () => fading, tap, pitTip, menu, pressA, pressB, navDir, padState, vh: () => VH, vw: () => VW, snap: () => SNAP, PF, ptext, ptextW, chunk, bSprite, BUILD, nocut: false, BGM, data: DATA, Grader, state: () => S, walkTo, talk, lab, study, review, notes, dueSkills, board, verdict, findCat, npcs: NPCS, wand: WAND, spots: SPOTS, player: () => P, home, act, actTarget, canWalk, noGo, bfs, joy: () => joy, phase, objAt, drawChar, painter, me: ME};
 home(); hxSync();
 /* 소리는 처음 한 번 묻는다(누른 뒤에만 소리가 나야 하므로). 답은 메뉴에서 언제든 바꿀 수 있다 */
 if (S.music == null) dialog('sys', ['배경음악과 효과음을 켤까요? 메뉴에서 언제든 바꿀 수 있습니다.'], [{label: '소리 켜기', pri: true, act: () => { S.music = true; S.sound = true; save(); BGM.kick(); opening(); }}, {label: '조용히 하기', act: () => { S.music = false; save(); opening(); }}]);
