@@ -93,18 +93,25 @@ body.touch .deck{display:grid;grid-template-columns:auto minmax(0,1fr) auto;alig
 .dpad[data-d="l"] .r{box-shadow:inset -30px 0 24px -12px rgba(255,255,255,.13),inset 0 2px 0 rgba(255,255,255,.26),inset -2px 0 0 rgba(0,0,0,.25),inset 0 -2px 0 rgba(0,0,0,.3),0 8px 0 #07080b}
 .dpad[data-d="r"] .r{box-shadow:inset -34px 0 26px -12px rgba(0,0,0,.62),inset 0 2px 0 rgba(255,255,255,.08),0 3px 0 #07080b}
 .dpad[data-d="r"] .l{box-shadow:inset 30px 0 24px -12px rgba(255,255,255,.13),inset 0 2px 0 rgba(255,255,255,.26),inset 2px 0 0 rgba(255,255,255,.14),inset 0 -2px 0 rgba(0,0,0,.3),0 8px 0 #07080b}
-.deck .mid{display:flex;gap:6px;justify-content:center;align-self:end}
-.deck .pill{min-height:44px;min-width:52px;background:transparent;border:0;padding:0;font-size:11px;font-weight:700;color:var(--mute);display:grid;justify-items:center;align-content:center;gap:4px;touch-action:manipulation}
-.deck .pill::before{content:"";width:42px;height:13px;border-radius:8px;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,0) 60%),var(--key);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 3px 0 #07080b,0 5px 4px rgba(0,0,0,.25)}
+.deck .mid{display:flex;gap:2px;justify-content:center;align-self:end;position:relative;z-index:2}
+.deck .pill{min-height:44px;min-width:46px;background:transparent;border:0;padding:0;font-size:11px;font-weight:700;color:var(--mute);display:grid;justify-items:center;align-content:center;gap:4px;touch-action:manipulation}
+.deck .pill::before{content:"";width:38px;height:13px;border-radius:8px;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,0) 60%),var(--key);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 3px 0 #07080b,0 5px 4px rgba(0,0,0,.25)}
 .deck .pill:active::before,.deck .pill.dn::before{transform:translateY(3px);filter:brightness(.8);box-shadow:inset 0 2px 3px rgba(0,0,0,.6)}
-.deck .ab{position:relative;width:148px;height:152px}
-.deck .ab button{position:absolute;width:68px;height:68px;border-radius:50%;border:0;padding:0;background:radial-gradient(circle at 36% 28%,rgba(255,255,255,.3),rgba(255,255,255,.05) 46%,rgba(0,0,0,.16) 100%),var(--ab);color:#f3e7e1;font:400 24px/1 var(--disp);text-shadow:0 1px 0 rgba(0,0,0,.35);box-shadow:inset 0 2px 0 rgba(255,255,255,.2),inset 0 -3px 5px rgba(0,0,0,.3),0 6px 0 color-mix(in srgb,var(--ab) 52%,#000),0 9px 7px rgba(0,0,0,.3);touch-action:manipulation}
-.deck .ab button:active,.deck .ab button.dn{transform:translateY(5px);box-shadow:inset 0 4px 7px rgba(0,0,0,.5),0 1px 0 color-mix(in srgb,var(--ab) 52%,#000);filter:brightness(.82)}
-.deck .ab button:active small,.deck .ab button.dn small{transform:translateX(-50%) translateY(-5px)}
-#actb.on.dn{box-shadow:0 0 0 3px var(--hl),inset 0 4px 7px rgba(0,0,0,.5),0 1px 0 color-mix(in srgb,var(--ab) 52%,#000)}
-.deck .ab small{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:10px;text-shadow:none;white-space:nowrap;font:700 11px/1.2 var(--body);color:var(--mute)}
-#actb{right:0;top:0}#btnB{left:0;top:62px}
-#actb.on{box-shadow:0 0 0 3px var(--hl),inset 0 2px 0 rgba(255,255,255,.2),inset 0 -3px 5px rgba(0,0,0,.3),0 6px 0 color-mix(in srgb,var(--ab) 52%,#000),0 9px 7px rgba(0,0,0,.3)}#actb.on small{color:var(--ink)}
+.deck .ab{position:relative;width:148px;height:158px}
+/* A, B: 볼록한 단추가 바닥의 둥근 홈 위로 솟아 있다. 누르면 옆면 높이(6px)만큼 내려가 홈 안에 딱 들어앉는다.
+   홈은 단추가 다 내려간 자리를 기준으로 그려, 눌렸을 때 둘레에 고른 틈이 보인다 */
+.deck .ab::before,.deck .ab::after{content:"";position:absolute;width:82px;height:82px;border-radius:50%;background:radial-gradient(circle,rgba(0,0,0,.42) 0 58%,rgba(0,0,0,.2) 82%,rgba(0,0,0,.08));box-shadow:inset 0 4px 6px rgba(0,0,0,.42),0 1px 0 rgba(255,255,255,.24)}
+.deck .ab::before{right:-7px;top:-1px}.deck .ab::after{left:3px;top:61px}
+.deck .ab button{position:absolute;z-index:1;width:68px;height:68px;border-radius:50%;border:0;padding:0;background:radial-gradient(circle at 36% 28%,rgba(255,255,255,.34),rgba(255,255,255,.06) 46%,rgba(0,0,0,.18) 100%),var(--ab);color:#f3e7e1;font:400 24px/1 var(--disp);text-shadow:0 1px 0 rgba(0,0,0,.35);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.22),inset 0 -3px 5px rgba(0,0,0,.3),0 6px 0 color-mix(in srgb,var(--ab) 48%,#000),0 10px 8px rgba(0,0,0,.34);touch-action:manipulation}
+/* 눌림: 솟은 높이가 사라지고, 볼록한 광택이 죽고, 홈 테두리의 그림자가 단추 위쪽에 드리운다 */
+.deck .ab button:active,.deck .ab button.dn{transform:translateY(6px);background:radial-gradient(circle at 44% 40%,rgba(255,255,255,.1),rgba(255,255,255,0) 52%,rgba(0,0,0,.24) 100%),var(--ab);filter:brightness(.8);text-shadow:none;
+  box-shadow:inset 0 8px 10px rgba(0,0,0,.62),inset 0 -2px 2px rgba(255,255,255,.1)}
+.deck .ab small{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:17px;text-shadow:none;white-space:nowrap;font:700 11px/1.2 var(--body);color:var(--mute)}
+.deck .ab button:active small,.deck .ab button.dn small{transform:translateX(-50%) translateY(-6px);filter:brightness(1.25)}
+#actb{right:0;top:0}#btnB{left:10px;top:62px}
+#actb.on{box-shadow:0 0 0 3px var(--hl),inset 0 2px 0 rgba(255,255,255,.22),inset 0 -3px 5px rgba(0,0,0,.3),0 6px 0 color-mix(in srgb,var(--ab) 48%,#000),0 10px 8px rgba(0,0,0,.34)}#actb.on small{color:var(--ink)}
+#actb.on.dn{box-shadow:0 0 0 3px var(--hl),inset 0 8px 10px rgba(0,0,0,.62),inset 0 -2px 2px rgba(255,255,255,.1)}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 .note.keys{display:flex;flex-wrap:wrap;gap:4px 16px}
 kbd{display:inline-block;min-width:22px;padding:0 6px;margin:0 1px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--card);color:var(--ink);font:700 12px/20px var(--mono);text-align:center}
