@@ -24,10 +24,10 @@
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --paper:#0f151b; --card:#18212a; --ink:#e8eef2; --mute:#98a7b3; --line:#2c3a46;
-  --hl:#d2ad45; --hl-ink:#17202b; --pen:#e8645c; --ok:#58d39a; --code:#111920; --soft:#212d38; --cork:#6b4a2b; --cork2:#55391f; --shell:#1b1f27; --key:#0b0d12; --ab:#8a2a38; color-scheme:dark;}}
+  --hl:#d2ad45; --hl-ink:#17202b; --pen:#e8645c; --ok:#58d39a; --code:#111920; --soft:#212d38; --cork:#6b4a2b; --cork2:#55391f; --shell:#1b1f27; --key:#2c313c; --ab:#8a2a38; color-scheme:dark;}}
 :root[data-theme="dark"]{
   --paper:#0f151b; --card:#18212a; --ink:#e8eef2; --mute:#98a7b3; --line:#2c3a46;
-  --hl:#d2ad45; --hl-ink:#17202b; --pen:#e8645c; --ok:#58d39a; --code:#111920; --soft:#212d38; --cork:#6b4a2b; --cork2:#55391f; --shell:#1b1f27; --key:#0b0d12; --ab:#8a2a38; color-scheme:dark;}
+  --hl:#d2ad45; --hl-ink:#17202b; --pen:#e8645c; --ok:#58d39a; --code:#111920; --soft:#212d38; --cork:#6b4a2b; --cork2:#55391f; --shell:#1b1f27; --key:#2c313c; --ab:#8a2a38; color-scheme:dark;}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body.touch{background:var(--shell);overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -58,25 +58,43 @@ body.touch .map{border-width:5px;border-color:#22252d;border-radius:10px 10px 22
 /* 게임기 조작부: 화면 아래에 따로 둔다 */
 .deck{display:none}
 body.touch .deck{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px;padding:10px 8px calc(8px + env(safe-area-inset-bottom));flex:1;min-height:186px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
-.dpad{position:relative;width:138px;height:138px;touch-action:none}
-.dpad b{position:absolute;background:var(--key);box-shadow:inset 0 -3px 0 rgba(0,0,0,.4),0 2px 0 rgba(0,0,0,.22)}
-.dpad .u{left:46px;top:0;width:46px;height:50px;border-radius:8px 8px 0 0}.dpad .d{left:46px;bottom:0;width:46px;height:50px;border-radius:0 0 8px 8px}
-.dpad .l{left:0;top:46px;width:50px;height:46px;border-radius:8px 0 0 8px}.dpad .r{right:0;top:46px;width:50px;height:46px;border-radius:0 8px 8px 0}
-.dpad .c{left:46px;top:46px;width:46px;height:46px;box-shadow:none}
-.dpad b::after{content:"";position:absolute;left:50%;top:50%;border:7px solid transparent;opacity:.55}
-.dpad .u::after{border-bottom-color:#9aa0ad;margin:-14px 0 0 -7px}.dpad .d::after{border-top-color:#9aa0ad;margin:0 0 0 -7px}
-.dpad .l::after{border-right-color:#9aa0ad;margin:-7px 0 0 -14px}.dpad .r::after{border-left-color:#9aa0ad;margin:-7px 0 0 0}.dpad .c::after{display:none}
-.dpad[data-d="u"] .u,.dpad[data-d="d"] .d,.dpad[data-d="l"] .l,.dpad[data-d="r"] .r{filter:brightness(1.9);box-shadow:inset 0 -1px 0 rgba(0,0,0,.4)}
+/* 십자키: 두께가 있는 한 덩어리로 보이게 그린다(면 광택은 다섯 조각이 한 장의 그라디언트를 나눠 쓴다).
+   누르면 그 날개만 가운데 쪽 모서리를 축으로 아래로 꺼진다. 나머지는 그대로 있다 */
+.dpad{position:relative;width:138px;height:138px;touch-action:none;perspective:260px;filter:drop-shadow(0 5px 4px rgba(0,0,0,.32))}
+.dpad::before{content:"";position:absolute;inset:-9px;border-radius:50%;background:radial-gradient(circle,rgba(0,0,0,.2) 0 52%,rgba(0,0,0,.09) 72%,rgba(0,0,0,.03));box-shadow:inset 0 3px 5px rgba(0,0,0,.28),0 1px 0 rgba(255,255,255,.22)}
+.dpad b{position:absolute;background:linear-gradient(155deg,rgba(255,255,255,.2),rgba(255,255,255,.04) 45%,rgba(0,0,0,.28)) 0 0/138px 138px no-repeat,var(--key);backface-visibility:hidden}
+.dpad .u{left:46px;top:0;width:46px;height:50px;border-radius:9px 9px 0 0;background-position:-46px 0,0 0;transform-origin:50% 100%;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.2),inset 2px 0 0 rgba(255,255,255,.09),inset -2px 0 0 rgba(0,0,0,.3)}
+.dpad .d{left:46px;bottom:0;width:46px;height:50px;border-radius:0 0 9px 9px;background-position:-46px -88px,0 0;transform-origin:50% 0;
+  box-shadow:inset 2px 0 0 rgba(255,255,255,.09),inset -2px 0 0 rgba(0,0,0,.3),inset 0 -2px 0 rgba(0,0,0,.3),0 6px 0 #07080b}
+.dpad .l{left:0;top:46px;width:50px;height:46px;border-radius:9px 0 0 9px;background-position:0 -46px,0 0;transform-origin:100% 50%;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.2),inset 2px 0 0 rgba(255,255,255,.09),inset 0 -2px 0 rgba(0,0,0,.3),0 6px 0 #07080b}
+.dpad .r{right:0;top:46px;width:50px;height:46px;border-radius:0 9px 9px 0;background-position:-88px -46px,0 0;transform-origin:0 50%;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.2),inset -2px 0 0 rgba(0,0,0,.3),inset 0 -2px 0 rgba(0,0,0,.3),0 6px 0 #07080b}
+.dpad .c{left:46px;top:46px;width:46px;height:46px;background-position:-46px -46px,0 0}
+/* 가운데 오목한 홈 */
+.dpad .c::after{content:"";position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border:0;border-radius:50%;opacity:1;background:radial-gradient(circle at 50% 38%,rgba(0,0,0,.5),rgba(0,0,0,.18) 70%);box-shadow:inset 0 2px 3px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.14)}
+/* 새겨 넣은 화살표 */
+.dpad b::after{content:"";position:absolute;left:50%;top:50%;border:7px solid transparent;filter:drop-shadow(0 1px 0 rgba(255,255,255,.24))}
+.dpad .u::after{border-bottom-color:#050608;margin:-16px 0 0 -7px}.dpad .d::after{border-top-color:#050608;margin:2px 0 0 -7px}
+.dpad .l::after{border-right-color:#050608;margin:-7px 0 0 -16px}.dpad .r::after{border-left-color:#050608;margin:-7px 0 0 2px}
+/* 눌린 날개: 바깥 끝이 꺼지고, 면이 어두워지고, 옆면(두께)이 사라진다 */
+.dpad[data-d="u"] .u{transform:rotateX(30deg);filter:brightness(.72);box-shadow:inset 0 9px 9px rgba(0,0,0,.55),inset 2px 0 0 rgba(255,255,255,.05),inset -2px 0 0 rgba(0,0,0,.3)}
+.dpad[data-d="d"] .d{transform:rotateX(-30deg);filter:brightness(.72);box-shadow:inset 0 -9px 9px rgba(0,0,0,.55),inset 2px 0 0 rgba(255,255,255,.05),inset -2px 0 0 rgba(0,0,0,.3),0 1px 0 #07080b}
+.dpad[data-d="l"] .l{transform:rotateY(-30deg);filter:brightness(.72);box-shadow:inset 9px 0 9px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,255,255,.08),0 2px 0 #07080b}
+.dpad[data-d="r"] .r{transform:rotateY(30deg);filter:brightness(.72);box-shadow:inset -9px 0 9px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,255,255,.08),0 2px 0 #07080b}
 .deck .mid{display:flex;gap:6px;justify-content:center;align-self:end}
 .deck .pill{min-height:44px;min-width:52px;background:transparent;border:0;padding:0;font-size:11px;font-weight:700;color:var(--mute);display:grid;justify-items:center;align-content:center;gap:4px;touch-action:manipulation}
-.deck .pill::before{content:"";width:42px;height:13px;border-radius:8px;background:var(--key);box-shadow:inset 0 -2px 0 rgba(0,0,0,.4)}
-.deck .pill:active::before{filter:brightness(1.9)}
+.deck .pill::before{content:"";width:42px;height:13px;border-radius:8px;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,0) 60%),var(--key);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 3px 0 #07080b,0 5px 4px rgba(0,0,0,.25)}
+.deck .pill:active::before,.deck .pill.dn::before{transform:translateY(3px);filter:brightness(.8);box-shadow:inset 0 2px 3px rgba(0,0,0,.6)}
 .deck .ab{position:relative;width:148px;height:152px}
-.deck .ab button{position:absolute;width:68px;height:68px;border-radius:50%;border:0;padding:0;background:var(--ab);color:#f3e7e1;font:400 24px/1 var(--disp);box-shadow:inset 0 -4px 0 rgba(0,0,0,.32),0 3px 0 rgba(0,0,0,.25);touch-action:manipulation}
-.deck .ab button:active{transform:translateY(2px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.32)}
-.deck .ab small{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:5px;white-space:nowrap;font:700 11px/1.2 var(--body);color:var(--mute)}
+.deck .ab button{position:absolute;width:68px;height:68px;border-radius:50%;border:0;padding:0;background:radial-gradient(circle at 36% 28%,rgba(255,255,255,.3),rgba(255,255,255,.05) 46%,rgba(0,0,0,.16) 100%),var(--ab);color:#f3e7e1;font:400 24px/1 var(--disp);text-shadow:0 1px 0 rgba(0,0,0,.35);box-shadow:inset 0 2px 0 rgba(255,255,255,.2),inset 0 -3px 5px rgba(0,0,0,.3),0 6px 0 color-mix(in srgb,var(--ab) 52%,#000),0 9px 7px rgba(0,0,0,.3);touch-action:manipulation}
+.deck .ab button:active,.deck .ab button.dn{transform:translateY(5px);box-shadow:inset 0 4px 7px rgba(0,0,0,.5),0 1px 0 color-mix(in srgb,var(--ab) 52%,#000);filter:brightness(.82)}
+.deck .ab button:active small,.deck .ab button.dn small{transform:translateX(-50%) translateY(-5px)}
+#actb.on.dn{box-shadow:0 0 0 3px var(--hl),inset 0 4px 7px rgba(0,0,0,.5),0 1px 0 color-mix(in srgb,var(--ab) 52%,#000)}
+.deck .ab small{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:10px;text-shadow:none;white-space:nowrap;font:700 11px/1.2 var(--body);color:var(--mute)}
 #actb{right:0;top:0}#btnB{left:0;top:62px}
-#actb.on{box-shadow:0 0 0 3px var(--hl),inset 0 -4px 0 rgba(0,0,0,.32),0 3px 0 rgba(0,0,0,.25)}#actb.on small{color:var(--ink)}
+#actb.on{box-shadow:0 0 0 3px var(--hl),inset 0 2px 0 rgba(255,255,255,.2),inset 0 -3px 5px rgba(0,0,0,.3),0 6px 0 color-mix(in srgb,var(--ab) 52%,#000),0 9px 7px rgba(0,0,0,.3)}#actb.on small{color:var(--ink)}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 .note.keys{display:flex;flex-wrap:wrap;gap:4px 16px}
 kbd{display:inline-block;min-width:22px;padding:0 6px;margin:0 1px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--card);color:var(--ink);font:700 12px/20px var(--mono);text-align:center}
@@ -126,7 +144,7 @@ td:first-child,th:first-child{color:var(--mute);text-align:left}
 .grip{display:none}
 @media (min-width:520px){.lab{padding-top:14px}.phone{height:min(calc(100% - 64px),840px);border:8px solid #1a1d25;border-radius:34px;box-shadow:0 0 0 2px #3a3f4c,0 24px 60px rgba(0,0,0,.55)}
   .grip{display:block;position:absolute;left:50%;bottom:0;width:600px;height:132px;margin-left:-300px;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none}}
-@media (prefers-reduced-motion:no-preference){.phone{animation:rise .34s cubic-bezier(.2,.8,.2,1)}.grip{animation:rise .34s cubic-bezier(.2,.8,.2,1)}.cut canvas{animation:cutin .22s ease-out}}
+@media (prefers-reduced-motion:no-preference){.dpad,.dpad b,.deck .ab button,.deck .pill::before{transition:transform .06s ease-out,filter .06s,box-shadow .06s}.phone{animation:rise .34s cubic-bezier(.2,.8,.2,1)}.grip{animation:rise .34s cubic-bezier(.2,.8,.2,1)}.cut canvas{animation:cutin .22s ease-out}}
 @keyframes rise{from{transform:translateY(55%);opacity:.3}}@keyframes cutin{from{transform:translateX(-18%);opacity:0}}
 .bub{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;align-items:start}
 .bub canvas{width:48px;height:45px;image-rendering:pixelated;image-rendering:crisp-edges;border-radius:50%;background:var(--soft)}
@@ -232,6 +250,7 @@ textarea.ta{width:100%;min-height:64px;border:1.5px solid var(--ink);border-radi
   @keyframes shake{20%{transform:translateX(-4px)}45%{transform:translateX(4px)}70%{transform:translateX(-2px)}}
 }
 </style>
+<script>try{var t=JSON.parse(localStorage.getItem('bigbun-detective-proto')).theme;if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 </head>
 <body>
 <div id="app" class="wrap"></div>
@@ -253,6 +272,24 @@ function fresh() { return {v: 1, day: 0, energy: 12, money: 0, rep: 0, cases: {}
 function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) {} return null; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 let S = load() || fresh();
+/* 화면 테마: 자동(휴대폰 설정을 따름) · 밝게 · 어둡게. CSS는 :root[data-theme]로 갈린다 */
+const THEME_NAME = {auto: '자동', light: '밝게', dark: '어둡게'};
+function applyTheme() { const t = S.theme === 'light' || S.theme === 'dark' ? S.theme : null, r = document.documentElement; if (t) r.setAttribute('data-theme', t); else r.removeAttribute('data-theme'); }
+applyTheme();
+/* 햅틱: 안드로이드는 진동 API. iOS Safari에는 진동 API가 없어, 스위치형 체크박스를 켤 때 나는 시스템 햅틱을 빌려 쓴다(iOS 18 이상).
+   iOS에서는 사용자 동작(손을 뗄 때·click) 안에서만 부른다. 설정에서 끌 수 있고, 지원하지 않는 기기에서는 아무 일도 없다 */
+const VIB = typeof navigator.vibrate === 'function', IOSLIKE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), HAPTIC_OK = VIB || IOSLIKE;
+let hapT = 0;
+function haptic(kind, down) {
+  if (S.haptic === false || !HAPTIC_OK) return;
+  /* iOS에서 누르는 순간의 시도(down)는 기기에 따라 울리지 않을 수 있으므로, 뗄 때의 시도를 막지 않게 간격 기록에서 뺀다 */
+  const now = performance.now(); if (now - hapT < 70) return; if (VIB || !down) hapT = now;
+  try {
+    if (VIB) { navigator.vibrate(kind === 'no' ? [18, 50, 18] : kind === 'ok' || kind === 'clue' || kind === 'stamp' ? 16 : 8); return; }
+    const l = document.createElement('label'), i = document.createElement('input'); l.setAttribute('aria-hidden', 'true'); l.style.display = 'none'; i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i);
+    document.head.appendChild(l); l.click(); document.head.removeChild(l);
+  } catch (e) {}
+}
 S.seen = S.seen || {}; if (!S.won) { S.money = (S.money || 0) * 20; S.won = 1; } /* 예전 기록: 돈의 단위를 실제 원에 가깝게 올렸다 */
 
 /* ───────── 소리 (사용자가 누른 뒤에만) */
@@ -317,6 +354,7 @@ const BGM = (() => {
   return {kick, state: () => ({cur, n, on: !!out, ctx: actx && actx.state})};
 })();
 function sfx(kind, tier) {
+  haptic(kind);
   if (!S.sound) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
@@ -1322,19 +1360,24 @@ function home() {
   const jmove = e => {
     const r = jb.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
     const d = Math.hypot(dx, dy) < 10 ? '' : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'), v = {u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0]}[d] || [0, 0];
+    if (d && d !== jlast) haptic('tap', true);
     jb.dataset.d = d;
     if (overlayOpen()) { joy.dx = joy.dy = 0; if (d && d !== jlast) navDir(v[0], v[1]); }
     else { joy.dx = v[0]; joy.dy = v[1]; if (d) { P.path = []; P.onArrive = null; } }
     jlast = d;
   };
-  const jend = () => { jid = null; jlast = ''; joy.dx = joy.dy = 0; jb.dataset.d = ''; };
+  const jend = () => { if (jid != null && !VIB) haptic('tap'); jid = null; jlast = ''; joy.dx = joy.dy = 0; jb.dataset.d = ''; };
   /* iOS는 길게 누르면 근처 글자를 선택하고 돋보기를 띄운다. 터치 단계에서 막는다(pointer 이벤트는 그대로 온다) */
   jb.addEventListener('touchstart', e => e.preventDefault(), {passive: false});
   jb.addEventListener('pointerdown', e => { e.preventDefault(); jid = e.pointerId; try { jb.setPointerCapture(jid); } catch (_) {} jmove(e); });
   jb.addEventListener('pointermove', e => { if (e.pointerId === jid) jmove(e); });
   jb.addEventListener('pointerup', jend); jb.addEventListener('pointercancel', jend); jb.addEventListener('lostpointercapture', jend);
   /* 조작부 버튼을 눌러도 대화창의 선택(포커스)이 옮겨 가지 않게 한다 */
-  document.querySelector('.deck').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
+  /* 눌림 표현: pointerdown을 막아 두어 :active가 걸리지 않으므로 눌린 동안 .dn을 직접 붙인다. 진동은 누를 때 울리고, iOS는 뗄 때 한 번 더 시도한다(누를 때는 막힐 수 있다) */
+  const deck = document.querySelector('.deck'), unpress = () => deck.querySelectorAll('.dn').forEach(b => b.classList.remove('dn'));
+  deck.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); b.classList.add('dn'); haptic('tap', true); });
+  deck.addEventListener('pointerup', e => { const b = e.target.closest('button'); if (b && b.classList.contains('dn') && !VIB) haptic('tap'); unpress(); });
+  deck.addEventListener('pointercancel', unpress); deck.addEventListener('pointerleave', unpress);
   resume();
 }
 function capText() {
@@ -1440,7 +1483,7 @@ function pressB() {
 }
 function menu() {
   if (overlayOpen()) return;
-  const items = () => [['board', '사건 보드'], ['notes', '수첩'], ['speed', '걷는 속도: ' + SPEED_NAME[S.speed == null ? 1 : S.speed]], ['sound', '효과음: ' + (S.sound ? '켜짐' : '꺼짐')], ['music', '배경음악: ' + (S.music ? '켜짐' : '꺼짐')], ['input', '코드 입력: ' + (S.input == null ? '자동' : S.input === 'type' ? '키보드로 치기' : '짚어 쓰기')], ['pad', '화면 조작부: ' + (S.pad == null ? '자동' : S.pad ? '보이기' : '숨기기')], ...(installEv ? [['install', '앱으로 설치']] : []), ['reset', '처음부터']];
+  const items = () => [['board', '사건 보드'], ['notes', '수첩'], ['speed', '걷는 속도: ' + SPEED_NAME[S.speed == null ? 1 : S.speed]], ['sound', '효과음: ' + (S.sound ? '켜짐' : '꺼짐')], ['music', '배경음악: ' + (S.music ? '켜짐' : '꺼짐')], ['input', '코드 입력: ' + (S.input == null ? '자동' : S.input === 'type' ? '키보드로 치기' : '짚어 쓰기')], ['pad', '화면 조작부: ' + (S.pad == null ? '자동' : S.pad ? '보이기' : '숨기기')], ['theme', '화면 테마: ' + THEME_NAME[S.theme || 'auto']], ...(HAPTIC_OK ? [['haptic', '진동: ' + (S.haptic === false ? '꺼짐' : '켜짐')]] : []), ...(installEv ? [['install', '앱으로 설치']] : []), ['reset', '처음부터']];
   const ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone && location.protocol.startsWith('http');
   const open = focusKey => { const el = dialog('sys', [ios ? 'Safari 공유 버튼에서 "홈 화면에 추가"를 누르면 앱처럼 열린다.' : '잠깐 숨을 고른다.'], [{label: '닫기', pri: true}], {html: `<div class="opt" aria-label="메뉴">${items().map(([k, l], i) => `<button data-opt="${i}" data-k="${k}">${esc(l)}</button>`).join('')}</div>`, onOpt: (i, b, el) => {
     const k = b.dataset.k;
@@ -1451,8 +1494,10 @@ function menu() {
     else if (k === 'input') { S.input = S.input == null ? 'type' : S.input === 'type' ? 'touch' : null; save(); b.textContent = items()[i][1]; }
     else if (k === 'music') { S.music = !S.music; save(); BGM.kick(); b.textContent = items()[i][1]; }
     else if (k === 'pad') { S.pad = S.pad == null ? true : S.pad ? false : null; save(); el.remove(); home(); open('pad'); }
+    else if (k === 'theme') { S.theme = !S.theme ? 'light' : S.theme === 'light' ? 'dark' : null; save(); applyTheme(); b.textContent = items()[i][1]; }
+    else if (k === 'haptic') { S.haptic = S.haptic === false; save(); hapT = 0; haptic('ok'); b.textContent = items()[i][1]; }
     else if (k === 'install') { if (installEv) { installEv.prompt(); installEv = null; } el.remove(); resume(); }
-    else if (k === 'reset') { if (b.dataset.sure) { el.remove(); S = fresh(); save(); SC = ROOMS[S.scene]; P = {x: S.pos.x, y: S.pos.y, dir: 0, f: 0, path: [], moving: null, onArrive: null, goal: null}; catSpot = null; home(); opening(); } else { b.dataset.sure = 1; b.textContent = '정말 처음부터 (한 번 더 누르기)'; } }
+    else if (k === 'reset') { if (b.dataset.sure) { el.remove(); S = Object.assign(fresh(), {theme: S.theme, haptic: S.haptic, sound: S.sound, music: S.music, speed: S.speed, pad: S.pad, input: S.input}); save(); SC = ROOMS[S.scene]; P = {x: S.pos.x, y: S.pos.y, dir: 0, f: 0, path: [], moving: null, onArrive: null, goal: null}; catSpot = null; home(); opening(); } else { b.dataset.sure = 1; b.textContent = '정말 처음부터 (한 번 더 누르기)'; } }
   }}); if (focusKey) { const f = el.querySelector(`[data-k="${focusKey}"]`); if (f) f.focus({preventScroll: true}); } };
   open();
 }
@@ -2224,7 +2269,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { kee
 addEventListener('pagehide', keepPos);
 function mono(key, lines, then) { S.seen = S.seen || {}; if (S.seen[key]) { if (then) then(); return; } S.seen[key] = 1; save(); dialog('me', lines, [{label: '…', pri: true, act: then}]); }
 function opening() { mono('open', ['해무시. 인구 십이만. 일 년에 이백 일은 안개가 낀다. 나머지 날에는 비가 온다.', '남 탐정사무소 옥탑방. 보증금 없이 월세 이십. 조건은 하나였다. 한 달 안에 숫자 읽는 법을 배울 것.', '달력에는 삼십 일 뒤에 동그라미가 있다. 자격시험. 떨어지면 방을 뺀다.', '소장은 이유를 말하지 않았다. 나도 묻지 않았다. 묻지 않는 것. 이 도시에서 처음 배운 것이다.', '아래층에 소장이 있다. 계단으로 내려가자.']); }
-window.proto = {leaveTalk, review, ROOMS, room: () => SC, enterRoom, leaveRoom, useStairs, setScene, files, chiefTalk, advice, sleep, shop, hot, stageN, chiefGone, hourText, fading: () => fading, tap, pitTip, menu, pressA, pressB, navDir, padState, vh: () => VH, vw: () => VW, snap: () => SNAP, PF, ptext, ptextW, chunk, bSprite, BUILD, nocut: false, BGM, data: DATA, Grader, state: () => S, walkTo, talk, lab, study, review, notes, dueSkills, board, verdict, findCat, npcs: NPCS, wand: WAND, spots: SPOTS, player: () => P, home, act, actTarget, canWalk, noGo, bfs, joy: () => joy, phase, objAt, drawChar, painter, me: ME};
+window.proto = {haptic, applyTheme, leaveTalk, review, ROOMS, room: () => SC, enterRoom, leaveRoom, useStairs, setScene, files, chiefTalk, advice, sleep, shop, hot, stageN, chiefGone, hourText, fading: () => fading, tap, pitTip, menu, pressA, pressB, navDir, padState, vh: () => VH, vw: () => VW, snap: () => SNAP, PF, ptext, ptextW, chunk, bSprite, BUILD, nocut: false, BGM, data: DATA, Grader, state: () => S, walkTo, talk, lab, study, review, notes, dueSkills, board, verdict, findCat, npcs: NPCS, wand: WAND, spots: SPOTS, player: () => P, home, act, actTarget, canWalk, noGo, bfs, joy: () => joy, phase, objAt, drawChar, painter, me: ME};
 home();
 /* 소리는 처음 한 번 묻는다(누른 뒤에만 소리가 나야 하므로). 답은 메뉴에서 언제든 바꿀 수 있다 */
 if (S.music == null) dialog('sys', ['배경음악과 효과음을 켤까요? 메뉴에서 언제든 바꿀 수 있습니다.'], [{label: '소리 켜기', pri: true, act: () => { S.music = true; S.sound = true; save(); BGM.kick(); opening(); }}, {label: '조용히 하기', act: () => { S.music = false; save(); opening(); }}]);
