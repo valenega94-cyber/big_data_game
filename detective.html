@@ -219,6 +219,11 @@ textarea.ta{width:100%;min-height:64px;border:1.5px solid var(--ink);border-radi
 .clue small{display:block;font-size:11px;color:#7a6a4a;font-weight:400}
 .clue em{display:block;font-style:normal;font-size:12.5px;color:#8a3b2a;margin-top:3px;border-top:1px dashed #c9a06a;padding-top:3px}
 .next{background:var(--ink);color:var(--paper);border:0;border-radius:10px;min-height:50px;font-weight:700;font-size:16px}
+/* iOS 햅틱용: 단추를 덮는 보이지 않는 label과 그 안의 스위치 */
+label.hx{position:absolute;inset:0;margin:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+label.hx input{position:absolute;width:1px;height:1px;margin:0;visibility:hidden}
+:where(.hx-on) button{position:relative}
+.dpad > label.hx{touch-action:none;border-radius:50%;inset:-6px}
 .ghost2.quit{color:var(--mute);font-size:13px;min-height:44px}
 .ghost2{background:transparent;color:var(--ink);border:1.5px solid var(--line);border-radius:10px;min-height:46px;font-size:14px;margin-top:6px}
 .lhs{color:var(--mute);margin-right:6px;white-space:pre}
@@ -293,19 +298,38 @@ let S = load() || fresh();
 const THEME_NAME = {auto: '자동', light: '밝게', dark: '어둡게'};
 function applyTheme() { const t = S.theme === 'light' || S.theme === 'dark' ? S.theme : null, r = document.documentElement; if (t) r.setAttribute('data-theme', t); else r.removeAttribute('data-theme'); }
 applyTheme();
-/* 햅틱: 안드로이드는 진동 API. iOS Safari에는 진동 API가 없어, 스위치형 체크박스를 켤 때 나는 시스템 햅틱을 빌려 쓴다(iOS 18 이상).
-   iOS에서는 사용자 동작(손을 뗄 때·click) 안에서만 부른다. 설정에서 끌 수 있고, 지원하지 않는 기기에서는 아무 일도 없다 */
-const VIB = typeof navigator.vibrate === 'function', IOSLIKE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), HAPTIC_OK = VIB || IOSLIKE;
+/* 햅틱.
+   안드로이드: 진동 API. 누르는 순간에 울리고, 정답·오답·사건 해결은 서로 다른 박자로 울린다.
+   iOS: 웹에는 진동 API가 없다. 스위치형 체크박스(<input type=checkbox switch>)를 사용자가 직접 누를 때 나는 시스템 햅틱만 쓸 수 있다.
+        프로그램이 대신 누르는 방법은 iOS 26.5에서 막혔다. 그래서 모든 단추 위에 보이지 않는 <label class="hx">(안에 스위치)를 겹쳐 두고,
+        손가락의 탭이 그 label에 떨어지게 한다. 탭 한 번에 한 번, 손을 뗄 때 울린다(박자를 바꾸거나 누르는 순간에 울릴 수는 없다).
+   설정에서 끌 수 있다. 지원하지 않는 기기에서는 아무 일도 없다 */
+const VIB = typeof navigator.vibrate === 'function', IOSLIKE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), HAPTIC_OK = VIB || IOSLIKE, HX = !VIB && IOSLIKE;
+const VPAT = {tap: 8, dir: 8, ok: [12, 45, 24], solve: [22, 50, 22, 50, 70], clue: 30, stamp: [16, 40, 30], no: 60};
 let hapT = 0;
-function haptic(kind, down) {
+function haptic(kind, tier) {
   if (S.haptic === false || !HAPTIC_OK) return;
-  /* iOS에서 누르는 순간의 시도(down)는 기기에 따라 울리지 않을 수 있으므로, 뗄 때의 시도를 막지 않게 간격 기록에서 뺀다 */
-  const now = performance.now(); if (now - hapT < 70) return; if (VIB || !down) hapT = now;
+  const now = performance.now(), light = kind === 'tap' || kind === 'dir';
   try {
-    if (VIB) { navigator.vibrate(kind === 'no' ? [18, 50, 18] : kind === 'ok' || kind === 'clue' || kind === 'stamp' ? 16 : 8); return; }
+    if (VIB) { if (light && now - hapT < 110) return; hapT = now; navigator.vibrate(VPAT[kind === 'ok' && tier === 2 ? 'solve' : kind] || 8); return; }
+    /* iOS: 탭은 겹쳐 둔 스위치가 맡는다. 그 밖의 순간(정답, 방향 패드)은 iOS 26.4 이하에서만 통하는 옛 방법으로 한 번 시도한다 */
+    if (kind === 'tap' || now - hapT < 70) return; hapT = now;
     const l = document.createElement('label'), i = document.createElement('input'); l.setAttribute('aria-hidden', 'true'); l.style.display = 'none'; i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i);
     document.head.appendChild(l); l.click(); document.head.removeChild(l);
   } catch (e) {}
+}
+const hxOn = () => HX && S.haptic !== false;
+function hxAdd(b) { if (b.querySelector(':scope > label.hx')) return; const l = document.createElement('label'), i = document.createElement('input'); l.className = 'hx'; l.setAttribute('aria-hidden', 'true'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1; l.appendChild(i); b.appendChild(l); }
+const HXSEL = 'button, .dpad'; /* 단추 전부와 방향 패드 */
+function hxScan(root) { if (!hxOn() || !root || !root.querySelectorAll) return; if (root.matches(HXSEL)) hxAdd(root); root.querySelectorAll(HXSEL).forEach(hxAdd); }
+function hxSync() { document.documentElement.classList.toggle('hx-on', hxOn()); if (hxOn()) hxScan(document.body); else document.querySelectorAll('label.hx').forEach(l => l.remove()); }
+if (HX) {
+  /* 화면을 다시 그릴 때마다 새 단추에 스위치를 겹친다 */
+  new MutationObserver(ms => { if (!hxOn()) return; for (const m of ms) { const pb = m.target.nodeType === 1 && m.target.closest(HXSEL); if (pb) hxAdd(pb); for (const n of m.addedNodes) if (n.nodeType === 1 && !(n.classList && n.classList.contains('hx'))) hxScan(n); } }).observe(document.documentElement, {childList: true, subtree: true});
+  /* 탭은 label → 스위치 순으로 흘러야 햅틱이 난다. 그런데 단추의 처리(화면 다시 그리기)가 먼저 돌면 label이 사라진다.
+     그래서 label에 떨어진 click은 여기서 붙잡아 두고, 스위치가 눌린 바로 뒤에 단추를 대신 눌러 준다 */
+  window.addEventListener('click', e => { const t = e.target, l = t && t.closest && t.closest('label.hx'); if (!l) return; e.stopPropagation(); if (t !== l) return;
+    const b = l.parentElement; if (b && b.tagName === 'BUTTON') setTimeout(() => { if (b.isConnected && !b.disabled) b.click(); }, 0); }, true);
 }
 S.seen = S.seen || {}; if (!S.won) { S.money = (S.money || 0) * 20; S.won = 1; } /* 예전 기록: 돈의 단위를 실제 원에 가깝게 올렸다 */
 
@@ -371,7 +395,7 @@ const BGM = (() => {
   return {kick, state: () => ({cur, n, on: !!out, ctx: actx && actx.state})};
 })();
 function sfx(kind, tier) {
-  haptic(kind);
+  haptic(kind, tier);
   if (!S.sound) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
@@ -1377,23 +1401,25 @@ function home() {
   const jmove = e => {
     const r = jb.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
     const d = Math.hypot(dx, dy) < 10 ? '' : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'), v = {u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0]}[d] || [0, 0];
-    if (d && d !== jlast) haptic('tap', true);
+    if (d && d !== jlast) haptic('dir');
     jb.dataset.d = d;
     if (overlayOpen()) { joy.dx = joy.dy = 0; if (d && d !== jlast) navDir(v[0], v[1]); }
     else { joy.dx = v[0]; joy.dy = v[1]; if (d) { P.path = []; P.onArrive = null; } }
     jlast = d;
   };
-  const jend = () => { if (jid != null && !VIB) haptic('tap'); jid = null; jlast = ''; joy.dx = joy.dy = 0; jb.dataset.d = ''; };
+  const jend = () => { jid = null; jlast = ''; joy.dx = joy.dy = 0; jb.dataset.d = ''; };
   /* iOS는 길게 누르면 근처 글자를 선택하고 돋보기를 띄운다. 터치 단계에서 막는다(pointer 이벤트는 그대로 온다) */
-  jb.addEventListener('touchstart', e => e.preventDefault(), {passive: false});
-  jb.addEventListener('pointerdown', e => { e.preventDefault(); jid = e.pointerId; try { jb.setPointerCapture(jid); } catch (_) {} jmove(e); });
+  /* 단, iOS 햅틱을 켠 동안은 막지 않는다: 손을 뗄 때 생기는 click이 겹쳐 둔 스위치에 닿아야 햅틱이 난다(글자 선택은 CSS의 user-select:none이 막는다).
+     이때는 포인터를 직접 붙잡지도 않는다(터치는 처음 닿은 곳에 저절로 붙는다). 진동을 끄면 예전 방식으로 돌아간다 */
+  jb.addEventListener('touchstart', e => { if (!hxOn()) e.preventDefault(); }, {passive: false});
+  jb.addEventListener('pointerdown', e => { jid = e.pointerId; if (!hxOn()) { e.preventDefault(); try { jb.setPointerCapture(jid); } catch (_) {} } jmove(e); });
   jb.addEventListener('pointermove', e => { if (e.pointerId === jid) jmove(e); });
   jb.addEventListener('pointerup', jend); jb.addEventListener('pointercancel', jend); jb.addEventListener('lostpointercapture', jend);
   /* 조작부 버튼을 눌러도 대화창의 선택(포커스)이 옮겨 가지 않게 한다 */
-  /* 눌림 표현: pointerdown을 막아 두어 :active가 걸리지 않으므로 눌린 동안 .dn을 직접 붙인다. 진동은 누를 때 울리고, iOS는 뗄 때 한 번 더 시도한다(누를 때는 막힐 수 있다) */
+  /* 눌림 표현: pointerdown을 막아 두어 :active가 걸리지 않으므로 눌린 동안 .dn을 직접 붙인다. 진동은 안드로이드는 누를 때, iOS는 손을 뗄 때(겹쳐 둔 스위치가) 울린다 */
   const deck = document.querySelector('.deck'), unpress = () => deck.querySelectorAll('.dn').forEach(b => b.classList.remove('dn'));
-  deck.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); b.classList.add('dn'); haptic('tap', true); });
-  deck.addEventListener('pointerup', e => { const b = e.target.closest('button'); if (b && b.classList.contains('dn') && !VIB) haptic('tap'); unpress(); });
+  deck.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); b.classList.add('dn'); haptic('tap'); });
+  deck.addEventListener('pointerup', unpress);
   deck.addEventListener('pointercancel', unpress); deck.addEventListener('pointerleave', unpress);
   resume();
 }
@@ -1512,7 +1538,7 @@ function menu() {
     else if (k === 'music') { S.music = !S.music; save(); BGM.kick(); b.textContent = items()[i][1]; }
     else if (k === 'pad') { S.pad = S.pad == null ? true : S.pad ? false : null; save(); el.remove(); home(); open('pad'); }
     else if (k === 'theme') { S.theme = !S.theme ? 'light' : S.theme === 'light' ? 'dark' : null; save(); applyTheme(); b.textContent = items()[i][1]; }
-    else if (k === 'haptic') { S.haptic = S.haptic === false; save(); hapT = 0; haptic('ok'); b.textContent = items()[i][1]; }
+    else if (k === 'haptic') { S.haptic = S.haptic === false; save(); hapT = 0; haptic('ok'); b.textContent = items()[i][1]; hxSync(); }
     else if (k === 'install') { if (installEv) { installEv.prompt(); installEv = null; } el.remove(); resume(); }
     else if (k === 'reset') { if (b.dataset.sure) { el.remove(); S = Object.assign(fresh(), {theme: S.theme, haptic: S.haptic, sound: S.sound, music: S.music, speed: S.speed, pad: S.pad, input: S.input}); save(); SC = ROOMS[S.scene]; P = {x: S.pos.x, y: S.pos.y, dir: 0, f: 0, path: [], moving: null, onArrive: null, goal: null}; catSpot = null; home(); opening(); } else { b.dataset.sure = 1; b.textContent = '정말 처음부터 (한 번 더 누르기)'; } }
   }}); if (focusKey) { const f = el.querySelector(`[data-k="${focusKey}"]`); if (f) f.focus({preventScroll: true}); } };
@@ -2286,8 +2312,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { kee
 addEventListener('pagehide', keepPos);
 function mono(key, lines, then) { S.seen = S.seen || {}; if (S.seen[key]) { if (then) then(); return; } S.seen[key] = 1; save(); dialog('me', lines, [{label: '…', pri: true, act: then}]); }
 function opening() { mono('open', ['해무시. 인구 십이만. 일 년에 이백 일은 안개가 낀다. 나머지 날에는 비가 온다.', '남 탐정사무소 옥탑방. 보증금 없이 월세 이십. 조건은 하나였다. 한 달 안에 숫자 읽는 법을 배울 것.', '달력에는 삼십 일 뒤에 동그라미가 있다. 자격시험. 떨어지면 방을 뺀다.', '소장은 이유를 말하지 않았다. 나도 묻지 않았다. 묻지 않는 것. 이 도시에서 처음 배운 것이다.', '아래층에 소장이 있다. 계단으로 내려가자.']); }
-window.proto = {haptic, applyTheme, leaveTalk, review, ROOMS, room: () => SC, enterRoom, leaveRoom, useStairs, setScene, files, chiefTalk, advice, sleep, shop, hot, stageN, chiefGone, hourText, fading: () => fading, tap, pitTip, menu, pressA, pressB, navDir, padState, vh: () => VH, vw: () => VW, snap: () => SNAP, PF, ptext, ptextW, chunk, bSprite, BUILD, nocut: false, BGM, data: DATA, Grader, state: () => S, walkTo, talk, lab, study, review, notes, dueSkills, board, verdict, findCat, npcs: NPCS, wand: WAND, spots: SPOTS, player: () => P, home, act, actTarget, canWalk, noGo, bfs, joy: () => joy, phase, objAt, drawChar, painter, me: ME};
-home();
+window.proto = {haptic, hxSync, HX, applyTheme, leaveTalk, review, ROOMS, room: () => SC, enterRoom, leaveRoom, useStairs, setScene, files, chiefTalk, advice, sleep, shop, hot, stageN, chiefGone, hourText, fading: () => fading, tap, pitTip, menu, pressA, pressB, navDir, padState, vh: () => VH, vw: () => VW, snap: () => SNAP, PF, ptext, ptextW, chunk, bSprite, BUILD, nocut: false, BGM, data: DATA, Grader, state: () => S, walkTo, talk, lab, study, review, notes, dueSkills, board, verdict, findCat, npcs: NPCS, wand: WAND, spots: SPOTS, player: () => P, home, act, actTarget, canWalk, noGo, bfs, joy: () => joy, phase, objAt, drawChar, painter, me: ME};
+home(); hxSync();
 /* 소리는 처음 한 번 묻는다(누른 뒤에만 소리가 나야 하므로). 답은 메뉴에서 언제든 바꿀 수 있다 */
 if (S.music == null) dialog('sys', ['배경음악과 효과음을 켤까요? 메뉴에서 언제든 바꿀 수 있습니다.'], [{label: '소리 켜기', pri: true, act: () => { S.music = true; S.sound = true; save(); BGM.kick(); opening(); }}, {label: '조용히 하기', act: () => { S.music = false; save(); opening(); }}]);
 else opening();
