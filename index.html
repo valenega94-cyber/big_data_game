@@ -208,6 +208,8 @@ button:disabled > label.hx{display:none}
 .ctl button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:13px}
 .ctl .run{margin-left:auto;background:var(--ink);color:var(--paper);border:0;font-weight:700;font-size:15px;padding:0 18px}
 .ctl .run[disabled]{opacity:.4;cursor:default}
+textarea.ta.sv{min-height:92px;font-size:12px;line-height:1.4;word-break:break-all;resize:none}
+textarea.ta.sv:not([readonly]){font-size:16px} /* iOS는 16px보다 작은 입력칸에 초점이 가면 화면을 확대한다 */
 textarea.ta{width:100%;min-height:64px;border:1.5px solid var(--ink);border-radius:8px;padding:8px 10px;font:14px/1.6 var(--mono);font-variant-ligatures:none;background:var(--code);color:var(--ink);resize:vertical}
 .kb{display:flex;gap:4px;flex-wrap:wrap}
 .kb button{min-height:44px;min-width:44px;border:1px solid var(--line);border-radius:6px;background:var(--card);font:13px var(--mono);font-variant-ligatures:none}
@@ -296,6 +298,21 @@ function fresh() { return {v: 1, day: 0, energy: 12, money: 0, rep: 0, cases: {}
 function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) {} return null; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 let S = load() || fresh();
+/* 저장 칸과 옮기기 코드. 진행은 늘 자동 저장(KEY)되고, 이것은 따로 남겨 두는 사본이다(SLOTKEY: 1·2·3번 칸과 불러오기 직전 상태 undo).
+   불러와도 기기 설정(DEVICE)은 지금 것을 유지한다. 파일 내려받기는 쓰지 않으므로 다른 기기로는 글자 코드를 복사해 옮긴다 */
+const SLOTKEY = KEY + '-slots', DEVICE = ['theme', 'haptic', 'sound', 'music', 'speed', 'pad', 'input'];
+const validSave = s => !!(s && typeof s === 'object' && s.v === 1 && s.cases && typeof s.cases === 'object' && s.pos && typeof s.pos.x === 'number' && typeof s.pos.y === 'number' && Array.isArray(s.leads) && typeof s.day === 'number');
+const slots = () => { try { const o = JSON.parse(localStorage.getItem(SLOTKEY)); if (o && typeof o === 'object') return o; } catch (e) {} return {}; };
+function slotPut(id, st) { const o = slots(); o[id] = {t: Date.now(), s: JSON.parse(JSON.stringify(st))}; try { localStorage.setItem(SLOTKEY, JSON.stringify(o)); return true; } catch (e) { return false; } }
+const saveSum = st => `D-${30 - st.day} · 해결 ${st.solved || 0}건 · ${(st.money || 0).toLocaleString()}원`;
+const stamp = t => { const d = new Date(t), z = n => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+const b64e = u => { let x = ''; for (let i = 0; i < u.length; i += 0x8000) x += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const b64d = x => { const b = atob(x.replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+const pipe = async (u, T) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(T)).arrayBuffer());
+/* 코드 꼴: HM1.(압축) 또는 HM0.(압축 없이). 압축을 못 하는 기기에서는 HM0으로 만든다 */
+async function saveCode(st) { const raw = new TextEncoder().encode(JSON.stringify(st)); if (typeof CompressionStream === 'function') { try { return 'HM1.' + b64e(await pipe(raw, new CompressionStream('deflate-raw'))); } catch (e) {} } return 'HM0.' + b64e(raw); }
+async function readCode(text) { const m = String(text).replace(/\s+/g, '').match(/HM([01])\.([A-Za-z0-9_-]+)/); if (!m) return null;
+  try { let u = b64d(m[2]); if (m[1] === '1') { if (typeof DecompressionStream !== 'function') return 'old'; u = await pipe(u, new DecompressionStream('deflate-raw')); } const st = JSON.parse(new TextDecoder().decode(u)); return validSave(st) ? st : null; } catch (e) { return null; } }
 /* 화면 테마: 자동(휴대폰 설정을 따름) · 밝게 · 어둡게. CSS는 :root[data-theme]로 갈린다 */
 const THEME_NAME = {auto: '자동', light: '밝게', dark: '어둡게'};
 function applyTheme() { const t = S.theme === 'light' || S.theme === 'dark' ? S.theme : null, r = document.documentElement; if (t) r.setAttribute('data-theme', t); else r.removeAttribute('data-theme'); }
@@ -1528,12 +1545,13 @@ function pressB() {
 }
 function menu() {
   if (overlayOpen()) return;
-  const items = () => [['board', '사건 보드'], ['notes', '수첩'], ['speed', '걷는 속도: ' + SPEED_NAME[S.speed == null ? 1 : S.speed]], ['sound', '효과음: ' + (S.sound ? '켜짐' : '꺼짐')], ['music', '배경음악: ' + (S.music ? '켜짐' : '꺼짐')], ['input', '코드 입력: ' + (S.input == null ? '자동' : S.input === 'type' ? '키보드로 치기' : '짚어 쓰기')], ['pad', '화면 조작부: ' + (S.pad == null ? '자동' : S.pad ? '보이기' : '숨기기')], ['theme', '화면 테마: ' + THEME_NAME[S.theme || 'auto']], ...(HAPTIC_OK ? [['haptic', '진동: ' + (S.haptic === false ? '꺼짐' : '켜짐')]] : []), ...(installEv ? [['install', '앱으로 설치']] : []), ['reset', '처음부터']];
+  const items = () => [['board', '사건 보드'], ['notes', '수첩'], ['saves', '저장과 불러오기'], ['speed', '걷는 속도: ' + SPEED_NAME[S.speed == null ? 1 : S.speed]], ['sound', '효과음: ' + (S.sound ? '켜짐' : '꺼짐')], ['music', '배경음악: ' + (S.music ? '켜짐' : '꺼짐')], ['input', '코드 입력: ' + (S.input == null ? '자동' : S.input === 'type' ? '키보드로 치기' : '짚어 쓰기')], ['pad', '화면 조작부: ' + (S.pad == null ? '자동' : S.pad ? '보이기' : '숨기기')], ['theme', '화면 테마: ' + THEME_NAME[S.theme || 'auto']], ...(HAPTIC_OK ? [['haptic', '진동: ' + (S.haptic === false ? '꺼짐' : '켜짐')]] : []), ...(installEv ? [['install', '앱으로 설치']] : []), ['reset', '처음부터']];
   const ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone && location.protocol.startsWith('http');
   const open = focusKey => { const el = dialog('sys', [ios ? 'Safari 공유 버튼에서 "홈 화면에 추가"를 누르면 앱처럼 열린다.' : '잠깐 숨을 고른다.'], [{label: '닫기', pri: true}], {html: `<div class="opt" aria-label="메뉴">${items().map(([k, l], i) => `<button data-opt="${i}" data-k="${k}">${esc(l)}</button>`).join('')}</div>`, onOpt: (i, b, el) => {
     const k = b.dataset.k;
     if (k === 'board') { el.remove(); board(); }
     else if (k === 'notes') { el.remove(); notes(); }
+    else if (k === 'saves') { el.remove(); saves(); }
     else if (k === 'speed') { S.speed = ((S.speed == null ? 1 : S.speed) + 1) % 3; save(); b.textContent = items()[i][1]; }
     else if (k === 'sound') { S.sound = !S.sound; save(); if (S.sound) sfx('ok', 0); b.textContent = items()[i][1]; }
     else if (k === 'input') { S.input = S.input == null ? 'type' : S.input === 'type' ? 'touch' : null; save(); b.textContent = items()[i][1]; }
@@ -1542,9 +1560,40 @@ function menu() {
     else if (k === 'theme') { S.theme = !S.theme ? 'light' : S.theme === 'light' ? 'dark' : null; save(); applyTheme(); b.textContent = items()[i][1]; }
     else if (k === 'haptic') { S.haptic = S.haptic === false; save(); hapT = 0; haptic('ok'); b.textContent = items()[i][1]; hxSync(); }
     else if (k === 'install') { if (installEv) { installEv.prompt(); installEv = null; } el.remove(); resume(); }
-    else if (k === 'reset') { if (b.dataset.sure) { el.remove(); S = Object.assign(fresh(), {theme: S.theme, haptic: S.haptic, sound: S.sound, music: S.music, speed: S.speed, pad: S.pad, input: S.input}); save(); SC = ROOMS[S.scene]; P = {x: S.pos.x, y: S.pos.y, dir: 0, f: 0, path: [], moving: null, onArrive: null, goal: null}; catSpot = null; home(); opening(); } else { b.dataset.sure = 1; b.textContent = '정말 처음부터 (한 번 더 누르기)'; } }
+    else if (k === 'reset') { if (b.dataset.sure) { el.remove(); keepPos(); slotPut('undo', S); swapState(fresh()); } else { b.dataset.sure = 1; b.textContent = '정말 처음부터 (한 번 더 누르기)'; } }
   }}); if (focusKey) { const f = el.querySelector(`[data-k="${focusKey}"]`); if (f) f.focus({preventScroll: true}); } };
   open();
+}
+/* 진행 상태를 통째로 바꾼다(불러오기·처음부터). 기기 설정은 지금 것을 유지하고, 장면과 주인공을 새 상태에 맞춰 다시 세운다 */
+function swapState(st) {
+  const dev = {}; for (const k of DEVICE) if (S[k] !== undefined) dev[k] = S[k];
+  S = Object.assign(JSON.parse(JSON.stringify(st)), dev); save();
+  document.querySelectorAll('.dlg,.lab,.board,.cut').forEach(e => e.remove());
+  SC = ROOMS[S.scene] || null; P = {x: S.pos.x, y: S.pos.y, dir: 0, f: 0, path: [], moving: null, onArrive: null, goal: null}; catSpot = null; held = []; joy.dx = joy.dy = 0; home(); opening();
+}
+function loadState(st, what) { keepPos(); slotPut('undo', S); swapState(st); toast(what + ' 불러왔습니다'); }
+function saves(view, note) {
+  const o = slots(), has = id => o[id] && validSave(o[id].s), sum = id => has(id) ? `${saveSum(o[id].s)} · ${stamp(o[id].t)}` : '비어 있음';
+  const back = {label: '뒤로', act: () => saves()}, close = {label: '닫기', pri: true}, opt = rows => `<div class="opt" aria-label="저장과 불러오기">${rows}</div>`;
+  if (view === 'save') return dialog('sys', ['어느 칸에 남길까. 지금 이 순간이 그대로 남는다.'], [back, close], {html: opt(['1', '2', '3'].map((id, i) => `<button data-opt="${i}" data-k="${id}">${id}번 칸: ${esc(sum(id))}</button>`).join('')), onOpt: (i, b) => {
+    const id = b.dataset.k; if (has(id) && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = `${id}번 칸에 덮어쓰기 (한 번 더 누르기)`; return; }
+    keepPos(); saves(null, slotPut(id, S) ? `${id}번 칸에 남겼다.` : '남기지 못했다. 기기의 저장 공간이 모자란다.'); }});
+  if (view === 'load') { const rows = [['1', '1번 칸'], ['2', '2번 칸'], ['3', '3번 칸'], ['undo', '불러오기 직전']].filter(([id]) => id !== 'undo' || has(id));
+    return dialog('sys', ['어느 기록으로 돌아갈까. 지금 상태는 "불러오기 직전"에 남는다.'], [back, close], {html: opt(rows.map(([id, nm], i) => `<button data-opt="${i}" data-k="${id}"${has(id) ? '' : ' disabled'}>${nm}: ${esc(sum(id))}</button>`).join('')), onOpt: (i, b) => {
+      const id = b.dataset.k, nm = rows[i][1]; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = `${nm} 불러오기 (한 번 더 누르기)`; return; }
+      loadState(o[id].s, nm + '을'); }}); }
+  if (view === 'out') { keepPos(); saveCode(S).then(code => { const el = dialog('sys', ['이 코드를 메모나 메신저로 옮긴다. 다른 기기에서 "옮기기 코드 넣기"에 붙인다.'], [back, close], {html: opt(`<textarea class="ta sv" readonly aria-label="옮기기 코드">${esc(code)}</textarea><button data-opt="0">코드 복사하기</button>`), onOpt: (i, b, el) => {
+      const ta = el.querySelector('textarea'), done = ok => { b.textContent = ok ? '복사했다' : '코드를 길게 눌러 복사하세요'; };
+      const old = () => { try { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); done(document.execCommand('copy')); } catch (e) { done(false); } };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(() => done(true), old); else old(); }}); }); return; }
+  if (view === 'in') return dialog('sys', ['다른 기기에서 만든 코드를 붙여 넣는다.'], [back, close], {html: opt(`<textarea class="ta sv" aria-label="옮기기 코드 붙여 넣기" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="HM으로 시작하는 코드"></textarea><button data-opt="0">이 코드로 불러오기</button>`), onOpt: (i, b, el) => {
+    const text = el.querySelector('textarea').value, tx = el.querySelector('.tx');
+    readCode(text).then(st => { if (!el.isConnected) return;
+      if (st === 'old') { tx.textContent = '이 기기에서는 읽을 수 없는 코드다. 기기를 최신으로 올린 뒤 다시 해 본다.'; return; }
+      if (!st) { delete b.dataset.sure; b.textContent = '이 코드로 불러오기'; tx.textContent = text.trim() ? '읽을 수 없는 코드다. 처음부터 끝까지 그대로 붙였는지 본다.' : '코드가 비어 있다.'; return; }
+      if (b.dataset.sure !== text) { b.dataset.sure = text; tx.textContent = '읽었다. 지금 상태는 "불러오기 직전"에 남는다.'; b.textContent = `${saveSum(st)} 불러오기 (한 번 더 누르기)`; return; }
+      loadState(st, '코드를'); }); }});
+  dialog('sys', [note || '진행은 저절로 저장된다. 여기서는 따로 남겨 두거나 다른 기기로 옮긴다.'], [close], {html: opt([['save', '저장하기'], ['load', '불러오기'], ['out', '옮기기 코드 만들기'], ['in', '옮기기 코드 넣기']].map(([k, l], i) => `<button data-opt="${i}" data-k="${k}">${l}</button>`).join('')), onOpt: (i, b) => saves(b.dataset.k)});
 }
 function dialog(who, lines, buttons, extra) {
   pause();
@@ -2285,6 +2334,7 @@ document.addEventListener('keydown', e => {
   if (document.querySelector('.board')) { if (k) { e.preventDefault(); navDir(k[0], k[1]); } else if (noKey || e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) pressB(); } return; }
   const d = document.querySelector('.dlg');
   if (d) {
+    if (e.target.tagName === 'TEXTAREA') { if (e.key === 'Escape') { e.preventDefault(); e.target.blur(); } return; }
     if (k) { e.preventDefault(); if (!e.repeat) navDir(k[0], k[1]); }
     else if (noKey) { e.preventDefault(); if (!e.repeat) pressB(); }
     else if (okKey && !d.contains(document.activeElement)) { e.preventDefault(); if (!e.repeat) pressA(); }
@@ -2312,7 +2362,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { kee
 addEventListener('pagehide', keepPos);
 function mono(key, lines, then) { S.seen = S.seen || {}; if (S.seen[key]) { if (then) then(); return; } S.seen[key] = 1; save(); dialog('me', lines, [{label: '…', pri: true, act: then}]); }
 function opening() { mono('open', ['해무시. 인구 십이만. 일 년에 이백 일은 안개가 낀다. 나머지 날에는 비가 온다.', '남 탐정사무소 옥탑방. 보증금 없이 월세 이십. 조건은 하나였다. 한 달 안에 숫자 읽는 법을 배울 것.', '달력에는 삼십 일 뒤에 동그라미가 있다. 자격시험. 떨어지면 방을 뺀다.', '소장은 이유를 말하지 않았다. 나도 묻지 않았다. 묻지 않는 것. 이 도시에서 처음 배운 것이다.', '아래층에 소장이 있다. 계단으로 내려가자.']); }
-window.proto = {codePad, haptic, hxSync, HX, applyTheme, leaveTalk, review, ROOMS, room: () => SC, enterRoom, leaveRoom, useStairs, setScene, files, chiefTalk, advice, sleep, shop, hot, stageN, chiefGone, hourText, fading: () => fading, tap, pitTip, menu, pressA, pressB, navDir, padState, vh: () => VH, vw: () => VW, snap: () => SNAP, PF, ptext, ptextW, chunk, bSprite, BUILD, nocut: false, BGM, data: DATA, Grader, state: () => S, walkTo, talk, lab, study, review, notes, dueSkills, board, verdict, findCat, npcs: NPCS, wand: WAND, spots: SPOTS, player: () => P, home, act, actTarget, canWalk, noGo, bfs, joy: () => joy, phase, objAt, drawChar, painter, me: ME};
+window.proto = {saves, slots, slotPut, saveCode, readCode, loadState, swapState, validSave, codePad, haptic, hxSync, HX, applyTheme, leaveTalk, review, ROOMS, room: () => SC, enterRoom, leaveRoom, useStairs, setScene, files, chiefTalk, advice, sleep, shop, hot, stageN, chiefGone, hourText, fading: () => fading, tap, pitTip, menu, pressA, pressB, navDir, padState, vh: () => VH, vw: () => VW, snap: () => SNAP, PF, ptext, ptextW, chunk, bSprite, BUILD, nocut: false, BGM, data: DATA, Grader, state: () => S, walkTo, talk, lab, study, review, notes, dueSkills, board, verdict, findCat, npcs: NPCS, wand: WAND, spots: SPOTS, player: () => P, home, act, actTarget, canWalk, noGo, bfs, joy: () => joy, phase, objAt, drawChar, painter, me: ME};
 home(); hxSync();
 /* 소리는 처음 한 번 묻는다(누른 뒤에만 소리가 나야 하므로). 답은 메뉴에서 언제든 바꿀 수 있다 */
 if (S.music == null) dialog('sys', ['배경음악과 효과음을 켤까요? 메뉴에서 언제든 바꿀 수 있습니다.'], [{label: '소리 켜기', pri: true, act: () => { S.music = true; S.sound = true; save(); BGM.kick(); opening(); }}, {label: '조용히 하기', act: () => { S.music = false; save(); opening(); }}]);
